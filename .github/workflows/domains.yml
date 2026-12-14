@@ -73,7 +73,7 @@ jobs:
             if [ -n "$open" ]; then
               gh issue comment "$open" --body-file tests/domain-report.md
             else
-              gh issue create --title "Dominios: hay webs que no funcionan" --label dominios --body-file tests/domain-report.md
+              gh issue create --title "Dominios: avisos de la revisión" --label dominios --body-file tests/domain-report.md
             fi
           elif [ -n "$open" ] && [ -z "${{ github.event.inputs.sites }}" ]; then
             gh issue comment "$open" --body "Revisión completa sin problemas: se cierra."

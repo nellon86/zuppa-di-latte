@@ -53,13 +53,13 @@ Los dominios de cada web están en [`domains.json`](domains.json), en orden de p
 
 La action **dominios** los revisa cada lunes. También se puede lanzar a mano en *Actions → dominios → Run workflow*, indicando las webs (`cb01,seriesflix`) o dejándolo vacío para revisarlas todas. Para cada web:
 
-1. Abre cada dominio, sigue las redirecciones y comprueba que la página es la web correcta (expresión `marker`), no un dominio aparcado o un clon.
-2. Busca dominios nuevos: adonde redirige el conocido, el que usa [Streamflix Reborn](https://git.gay/streamflix-reborn2/streamflix) y, si todos los conocidos están muertos, el mismo nombre con otras terminaciones (.lol, .site…).
+1. **Primera fuente: [Streamflix Reborn](https://git.gay/streamflix-reborn2/streamflix)**, que actualiza sus dominios casi a diario. Si usa el mismo dominio, no hay nada que buscar.
+2. Abre cada dominio, sigue las redirecciones y comprueba que la página es la web correcta (expresión `marker`), no un dominio aparcado o un clon.
 3. Un dominio nuevo verificado se guarda directamente en `main`, con nueva versión del plugin para que Nuvio lo descargue. Si el anterior también funciona, se queda como alternativa; si estaba muerto, se quita.
-4. Antes de guardar, prueba el scraper con el dominio nuevo; si no encuentra ninguna fuente, deja el anterior.
-5. Si una web deja de funcionar y no encuentra sustituto, abre una incidencia con la etiqueta `dominios` (o comenta en la abierta). Cuando una revisión completa sale bien, la cierra.
-
-Las webs que bloquean a los servidores de GitHub (Cine24h, AnimeUnity) no se pueden comprobar desde la action: no se tocan salvo que redirijan a un dominio verificable.
+4. Si la web bloquea a los servidores de GitHub (Cine24h, AnimeUnity) y Streamflix usa otro dominio que existe, se añade **sin verificar como alternativa detrás del actual**: en el dispositivo el scraper prueba primero el de siempre y, si falla, el de Streamflix. Si el actual deja de existir, el de Streamflix pasa a ser el principal. Se avisa en la incidencia para probar esa web en Nuvio.
+5. Si todos los dominios conocidos están muertos y Streamflix no ayuda, prueba el mismo nombre con otras terminaciones (.lol, .site…).
+6. Antes de guardar, prueba el scraper con el dominio nuevo; si no encuentra ninguna fuente, deja el anterior.
+7. Los avisos (web que no funciona, dominio añadido sin verificar, cambio deshecho) van a una incidencia con la etiqueta `dominios`; una revisión completa sin avisos la cierra.
 
 ## Desarrollo
 
