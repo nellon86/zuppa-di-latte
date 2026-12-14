@@ -1,0 +1,125 @@
+[
+ {
+  "id": "videoapp",
+  "name": "🇲🇽 Cuevana · CineCalidad · Fanpelis",
+  "description": "Películas y series en latino (reproductor de Cuevana, CineCalidad y Fanpelis).",
+  "logo": "https://cuevanas3.pro/favicon.ico",
+  "lang": [
+   "es"
+  ]
+ },
+ {
+  "id": "embed69",
+  "name": "🇪🇸🇲🇽 FlixLatam · SoloLatino",
+  "description": "Películas y series en castellano, latino y subtitulado (reproductor embed69).",
+  "logo": "https://flixlatam.com/favicon.ico",
+  "lang": [
+   "es"
+  ]
+ },
+ {
+  "id": "cinehax",
+  "name": "🇪🇸🇲🇽 CineHax",
+  "description": "Películas y series en castellano, latino y subtitulado (servidores MovieMaster).",
+  "logo": "https://cinehax.com/favicon.ico",
+  "lang": [
+   "es"
+  ]
+ },
+ {
+  "id": "poseidonhd2",
+  "name": "🇪🇸🇲🇽 PoseidonHD2",
+  "description": "Películas y series en latino, castellano y subtitulado.",
+  "logo": "https://www.poseidonhd2.co/favicon.ico",
+  "lang": [
+   "es"
+  ]
+ },
+ {
+  "id": "seriesflix",
+  "name": "🇪🇸🇲🇽 SeriesFlix",
+  "description": "Series en castellano, latino y subtitulado.",
+  "logo": "https://seriesflixhd.homes/favicon.ico",
+  "lang": [
+   "es"
+  ],
+  "types": [
+   "tv"
+  ]
+ },
+ {
+  "id": "pelisflixhd",
+  "name": "🇪🇸🇲🇽 PelisflixHD",
+  "description": "Películas y series en castellano, latino y subtitulado.",
+  "logo": "https://pelisflixhd.love/favicon.ico",
+  "lang": [
+   "es"
+  ]
+ },
+ {
+  "id": "seriesturcas",
+  "name": "💬🇪🇸 SeriesTurcas",
+  "description": "Series turcas subtituladas al español.",
+  "logo": "https://kaj.seriesturcastv.to/wp-content/uploads/2021/04/favicon.png",
+  "lang": [
+   "es"
+  ],
+  "types": [
+   "tv"
+  ]
+ },
+ {
+  "id": "cine24h",
+  "name": "🇪🇸🇲🇽 Cine24h",
+  "description": "Películas y series en latino, castellano y subtitulado.",
+  "logo": "https://cine24h.online/favicon.ico",
+  "lang": [
+   "es"
+  ]
+ },
+ {
+  "id": "streamingcommunity",
+  "name": "🇮🇹 StreamingCommunity",
+  "description": "Film e serie TV in italiano (ITA e SUB ITA).",
+  "logo": "https://streamingunity.day/apple-touch-icon.png",
+  "lang": [
+   "it"
+  ]
+ },
+ {
+  "id": "cb01",
+  "name": "🇮🇹 CB01",
+  "description": "Film e serie TV in italiano (ITA e SUB ITA) dai link MixDrop.",
+  "logo": "https://cb01one.site/apple-icon-180x180px.png",
+  "lang": [
+   "it"
+  ]
+ },
+ {
+  "id": "animeunity",
+  "name": "🇮🇹 AnimeUnity",
+  "description": "Anime in italiano: doppiaggio ITA e SUB ITA.",
+  "logo": "https://animeunity.cv/favicon.ico",
+  "lang": [
+   "it"
+  ]
+ },
+ {
+  "id": "animesaturn",
+  "name": "🇮🇹 AnimeSaturn",
+  "description": "Anime in italiano: SUB ITA e doppiaggio ITA.",
+  "logo": "https://www.animesaturn.net/favicon.ico",
+  "lang": [
+   "it"
+  ]
+ },
+ {
+  "id": "animeworld",
+  "name": "🇮🇹 AnimeWorld",
+  "description": "Anime in italiano: SUB ITA e doppiaggio ITA.",
+  "logo": "https://static.animeworld.ac/assets/images/favicon/android-icon-192x192.png?4",
+  "lang": [
+   "it"
+  ]
+ }
+]

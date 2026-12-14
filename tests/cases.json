@@ -1,0 +1,133 @@
+[
+ {
+  "label": "Película: El Origen (2010)",
+  "id": "27205",
+  "type": "movie",
+  "only": [
+   "videoapp",
+   "embed69",
+   "cinehax",
+   "poseidonhd2",
+   "cine24h",
+   "pelisflixhd",
+   "streamingcommunity",
+   "cb01"
+  ]
+ },
+ {
+  "label": "Película: Dune: Parte Dos (2024)",
+  "id": "693134",
+  "type": "movie",
+  "only": [
+   "videoapp",
+   "embed69",
+   "cinehax",
+   "poseidonhd2",
+   "cine24h",
+   "pelisflixhd",
+   "streamingcommunity",
+   "cb01"
+  ]
+ },
+ {
+  "label": "Serie: Breaking Bad T1E1",
+  "id": "1396",
+  "type": "tv",
+  "s": 1,
+  "e": 1,
+  "only": [
+   "videoapp",
+   "embed69",
+   "cinehax",
+   "poseidonhd2",
+   "cine24h",
+   "seriesflix",
+   "pelisflixhd",
+   "streamingcommunity",
+   "cb01"
+  ]
+ },
+ {
+  "label": "Serie: The Last of Us T2E3",
+  "id": "100088",
+  "type": "tv",
+  "s": 2,
+  "e": 3,
+  "only": [
+   "videoapp",
+   "embed69",
+   "cinehax",
+   "poseidonhd2",
+   "cine24h",
+   "seriesflix",
+   "pelisflixhd",
+   "streamingcommunity",
+   "cb01"
+  ]
+ },
+ {
+  "label": "Serie turca: Asiye T1E1",
+  "id": "340683",
+  "type": "tv",
+  "s": 1,
+  "e": 1,
+  "only": [
+   "seriesturcas"
+  ]
+ },
+ {
+  "label": "Serie turca: Kardeşlerim T1E2",
+  "id": "119267",
+  "type": "tv",
+  "s": 1,
+  "e": 2,
+  "only": [
+   "seriesturcas"
+  ]
+ },
+ {
+  "label": "Anime: Frieren T1E1",
+  "id": "209867",
+  "type": "tv",
+  "s": 1,
+  "e": 1,
+  "only": [
+   "animeunity",
+   "animesaturn",
+   "animeworld"
+  ]
+ },
+ {
+  "label": "Anime: Spy x Family T1E3",
+  "id": "120089",
+  "type": "tv",
+  "s": 1,
+  "e": 3,
+  "only": [
+   "animeunity",
+   "animesaturn",
+   "animeworld"
+  ]
+ },
+ {
+  "label": "Anime película: Your Name",
+  "id": "372058",
+  "type": "movie",
+  "only": [
+   "animeunity",
+   "animesaturn",
+   "animeworld"
+  ]
+ },
+ {
+  "label": "Serie IT: The Puzzle Lady T1E2",
+  "id": "293598",
+  "type": "tv",
+  "s": 1,
+  "e": 2,
+  "only": [
+   "cb01",
+   "streamingcommunity"
+  ]
+ }
+]

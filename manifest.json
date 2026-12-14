@@ -1,0 +1,303 @@
+{
+  "name": "Zuppa di latte (ES · IT)",
+  "version": "1.0.0",
+  "description": "Películas, series y anime en español (castellano, latino, VOSE) e italiano (ITA, SUB ITA), con la bandera del idioma en cada enlace.",
+  "author": "nellon86",
+  "scrapers": [
+    {
+      "id": "videoapp",
+      "name": "🇲🇽 Cuevana · CineCalidad · Fanpelis",
+      "description": "Películas y series en latino (reproductor de Cuevana, CineCalidad y Fanpelis).",
+      "version": "1.0.0",
+      "author": "nellon86",
+      "supportedTypes": [
+        "movie",
+        "tv",
+        "anime"
+      ],
+      "filename": "providers/videoapp.js",
+      "enabled": true,
+      "hasSettings": false,
+      "logo": "https://cuevanas3.pro/favicon.ico",
+      "contentLanguage": [
+        "es"
+      ],
+      "formats": [
+        "m3u8",
+        "mp4"
+      ]
+    },
+    {
+      "id": "embed69",
+      "name": "🇪🇸🇲🇽 FlixLatam · SoloLatino",
+      "description": "Películas y series en castellano, latino y subtitulado (reproductor embed69).",
+      "version": "1.0.0",
+      "author": "nellon86",
+      "supportedTypes": [
+        "movie",
+        "tv",
+        "anime"
+      ],
+      "filename": "providers/embed69.js",
+      "enabled": true,
+      "hasSettings": false,
+      "logo": "https://flixlatam.com/favicon.ico",
+      "contentLanguage": [
+        "es"
+      ],
+      "formats": [
+        "m3u8",
+        "mp4"
+      ]
+    },
+    {
+      "id": "cinehax",
+      "name": "🇪🇸🇲🇽 CineHax",
+      "description": "Películas y series en castellano, latino y subtitulado (servidores MovieMaster).",
+      "version": "1.0.0",
+      "author": "nellon86",
+      "supportedTypes": [
+        "movie",
+        "tv",
+        "anime"
+      ],
+      "filename": "providers/cinehax.js",
+      "enabled": true,
+      "hasSettings": false,
+      "logo": "https://cinehax.com/favicon.ico",
+      "contentLanguage": [
+        "es"
+      ],
+      "formats": [
+        "m3u8",
+        "mp4"
+      ]
+    },
+    {
+      "id": "poseidonhd2",
+      "name": "🇪🇸🇲🇽 PoseidonHD2",
+      "description": "Películas y series en latino, castellano y subtitulado.",
+      "version": "1.0.0",
+      "author": "nellon86",
+      "supportedTypes": [
+        "movie",
+        "tv",
+        "anime"
+      ],
+      "filename": "providers/poseidonhd2.js",
+      "enabled": true,
+      "hasSettings": false,
+      "logo": "https://www.poseidonhd2.co/favicon.ico",
+      "contentLanguage": [
+        "es"
+      ],
+      "formats": [
+        "m3u8",
+        "mp4"
+      ]
+    },
+    {
+      "id": "seriesflix",
+      "name": "🇪🇸🇲🇽 SeriesFlix",
+      "description": "Series en castellano, latino y subtitulado.",
+      "version": "1.0.0",
+      "author": "nellon86",
+      "supportedTypes": [
+        "tv"
+      ],
+      "filename": "providers/seriesflix.js",
+      "enabled": true,
+      "hasSettings": false,
+      "logo": "https://seriesflixhd.homes/favicon.ico",
+      "contentLanguage": [
+        "es"
+      ],
+      "formats": [
+        "m3u8",
+        "mp4"
+      ]
+    },
+    {
+      "id": "pelisflixhd",
+      "name": "🇪🇸🇲🇽 PelisflixHD",
+      "description": "Películas y series en castellano, latino y subtitulado.",
+      "version": "1.0.0",
+      "author": "nellon86",
+      "supportedTypes": [
+        "movie",
+        "tv",
+        "anime"
+      ],
+      "filename": "providers/pelisflixhd.js",
+      "enabled": true,
+      "hasSettings": false,
+      "logo": "https://pelisflixhd.love/favicon.ico",
+      "contentLanguage": [
+        "es"
+      ],
+      "formats": [
+        "m3u8",
+        "mp4"
+      ]
+    },
+    {
+      "id": "seriesturcas",
+      "name": "💬🇪🇸 SeriesTurcas",
+      "description": "Series turcas subtituladas al español.",
+      "version": "1.0.0",
+      "author": "nellon86",
+      "supportedTypes": [
+        "tv"
+      ],
+      "filename": "providers/seriesturcas.js",
+      "enabled": true,
+      "hasSettings": false,
+      "logo": "https://kaj.seriesturcastv.to/wp-content/uploads/2021/04/favicon.png",
+      "contentLanguage": [
+        "es"
+      ],
+      "formats": [
+        "m3u8",
+        "mp4"
+      ]
+    },
+    {
+      "id": "cine24h",
+      "name": "🇪🇸🇲🇽 Cine24h",
+      "description": "Películas y series en latino, castellano y subtitulado.",
+      "version": "1.0.0",
+      "author": "nellon86",
+      "supportedTypes": [
+        "movie",
+        "tv",
+        "anime"
+      ],
+      "filename": "providers/cine24h.js",
+      "enabled": true,
+      "hasSettings": false,
+      "logo": "https://cine24h.online/favicon.ico",
+      "contentLanguage": [
+        "es"
+      ],
+      "formats": [
+        "m3u8",
+        "mp4"
+      ]
+    },
+    {
+      "id": "streamingcommunity",
+      "name": "🇮🇹 StreamingCommunity",
+      "description": "Film e serie TV in italiano (ITA e SUB ITA).",
+      "version": "1.0.0",
+      "author": "nellon86",
+      "supportedTypes": [
+        "movie",
+        "tv",
+        "anime"
+      ],
+      "filename": "providers/streamingcommunity.js",
+      "enabled": true,
+      "hasSettings": false,
+      "logo": "https://streamingunity.day/apple-touch-icon.png",
+      "contentLanguage": [
+        "it"
+      ],
+      "formats": [
+        "m3u8",
+        "mp4"
+      ]
+    },
+    {
+      "id": "cb01",
+      "name": "🇮🇹 CB01",
+      "description": "Film e serie TV in italiano (ITA e SUB ITA) dai link MixDrop.",
+      "version": "1.0.0",
+      "author": "nellon86",
+      "supportedTypes": [
+        "movie",
+        "tv",
+        "anime"
+      ],
+      "filename": "providers/cb01.js",
+      "enabled": true,
+      "hasSettings": false,
+      "logo": "https://cb01one.site/apple-icon-180x180px.png",
+      "contentLanguage": [
+        "it"
+      ],
+      "formats": [
+        "m3u8",
+        "mp4"
+      ]
+    },
+    {
+      "id": "animeunity",
+      "name": "🇮🇹 AnimeUnity",
+      "description": "Anime in italiano: doppiaggio ITA e SUB ITA.",
+      "version": "1.0.0",
+      "author": "nellon86",
+      "supportedTypes": [
+        "movie",
+        "tv",
+        "anime"
+      ],
+      "filename": "providers/animeunity.js",
+      "enabled": true,
+      "hasSettings": false,
+      "logo": "https://animeunity.cv/favicon.ico",
+      "contentLanguage": [
+        "it"
+      ],
+      "formats": [
+        "m3u8",
+        "mp4"
+      ]
+    },
+    {
+      "id": "animesaturn",
+      "name": "🇮🇹 AnimeSaturn",
+      "description": "Anime in italiano: SUB ITA e doppiaggio ITA.",
+      "version": "1.0.0",
+      "author": "nellon86",
+      "supportedTypes": [
+        "movie",
+        "tv",
+        "anime"
+      ],
+      "filename": "providers/animesaturn.js",
+      "enabled": true,
+      "hasSettings": false,
+      "logo": "https://www.animesaturn.net/favicon.ico",
+      "contentLanguage": [
+        "it"
+      ],
+      "formats": [
+        "m3u8",
+        "mp4"
+      ]
+    },
+    {
+      "id": "animeworld",
+      "name": "🇮🇹 AnimeWorld",
+      "description": "Anime in italiano: SUB ITA e doppiaggio ITA.",
+      "version": "1.0.0",
+      "author": "nellon86",
+      "supportedTypes": [
+        "movie",
+        "tv",
+        "anime"
+      ],
+      "filename": "providers/animeworld.js",
+      "enabled": true,
+      "hasSettings": false,
+      "logo": "https://static.animeworld.ac/assets/images/favicon/android-icon-192x192.png?4",
+      "contentLanguage": [
+        "it"
+      ],
+      "formats": [
+        "m3u8",
+        "mp4"
+      ]
+    }
+  ]
+}
