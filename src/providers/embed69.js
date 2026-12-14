@@ -9,6 +9,7 @@ import { makeStream } from "../core/streams.js";
 import { extract, isSupported, hostRank } from "../core/extractors.js";
 import { getText, log, settle, limitServers } from "../core/http.js";
 import { pad2 } from "../core/tmdb.js";
+import { siteBase } from "../core/domains.js";
 
 const LANG = { LAT: "es-lat", ESP: "es-cast", CAST: "es-cast", SUB: "es-sub" };
 
@@ -30,7 +31,8 @@ async function run(ctx) {
     return [];
   }
   const path = ctx.isMovie ? ctx.imdbId : `${ctx.imdbId}-${ctx.season}x${pad2(ctx.episode)}`;
-  const html = await getText(`https://embed69.org/f/${path}/`, { headers: { Referer: "https://flixlatam.com/" } });
+  const { base } = await siteBase("embed69");
+  const html = await getText(`${base}/f/${path}/`, { headers: { Referer: "https://flixlatam.com/" } });
   const data = html.match(/dataLink\s*=\s*(\[[\s\S]+?\]);/);
   if (!data) {
     log("sin dataLink");
@@ -54,7 +56,7 @@ async function run(ctx) {
   }
   const use = limitServers(jobs, 4);
   log("servidores", jobs.length, "usados", use.length);
-  const results = await settle(use.map((j) => extract(j.url, "https://embed69.org/")));
+  const results = await settle(use.map((j) => extract(j.url, `${base}/`)));
   return results
     .map((r, i) =>
       r

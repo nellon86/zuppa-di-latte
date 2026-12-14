@@ -3,10 +3,12 @@
 
 import { getText, getJson, log, decodeHtml } from "../core/http.js";
 import { defineProvider } from "../core/provider.js";
+import { siteBase, primaryDomain } from "../core/domains.js";
 import { makeStream, guessFormat } from "../core/streams.js";
 import { titleScore, searchQueries } from "../core/mapping.js";
 
-const BASE = "https://www.animeworld.ac";
+// Dominio: el primero de domains.json que responde (se fija al empezar).
+let BASE = primaryDomain("animeworld");
 const HEADERS = { Referer: `${BASE}/` };
 
 async function search(q, dub) {
@@ -54,6 +56,8 @@ async function findPage(ctx, dub) {
 }
 
 export async function runFor(ctx, dub, providerId) {
+  BASE = (await siteBase("animeworld")).base;
+  HEADERS.Referer = `${BASE}/`;
   const html = await findPage(ctx, dub);
   if (!html) return [];
   const ep = ctx.isMovie ? 1 : ctx.episode;

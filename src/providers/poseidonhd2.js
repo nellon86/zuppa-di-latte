@@ -4,11 +4,13 @@
 // separados por idioma (latino, spanish, english).
 
 import { defineProvider } from "../core/provider.js";
+import { siteBase, primaryDomain } from "../core/domains.js";
 import { getText, log, decodeHtml, settle } from "../core/http.js";
 import { queries } from "../core/tmdb.js";
 import { resolveServers } from "../core/site.js";
 
-const BASE = "https://www.poseidonhd2.co";
+// Dominio: el primero de domains.json que responde (se fija al empezar).
+let BASE = primaryDomain("poseidonhd2");
 const HEADERS = { Referer: `${BASE}/` };
 const LANG = { latino: "es-lat", spanish: "es-cast", english: "es-sub" };
 
@@ -41,6 +43,8 @@ async function unwrap(url) {
 }
 
 async function run(ctx) {
+  BASE = (await siteBase("poseidonhd2")).base;
+  HEADERS.Referer = `${BASE}/`;
   const path = await findPath(ctx);
   if (!path) {
     log("no encontrada");

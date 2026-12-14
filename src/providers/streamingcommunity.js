@@ -3,27 +3,26 @@
 // marcados "sub_ita" son versión original con subtítulos en italiano.
 
 import { defineProvider } from "../core/provider.js";
-import { getText, getJson, request, log, origin } from "../core/http.js";
+import { siteBase as resolveSite } from "../core/domains.js";
+import { getText, getJson, log } from "../core/http.js";
 import { queries } from "../core/tmdb.js";
 import { vixcloud } from "../core/extractors.js";
 import { makeStream } from "../core/streams.js";
 
-const START = "https://streamingunity.fun";
-let base = null;
 let version = null;
 
+// Dominio (domains.json) y versión de Inertia, que se lee de la portada.
 async function site() {
-  if (base && version) return { base, version };
-  const res = await request(`${START}/it`, { timeout: 8000 });
-  const html = await res.text();
-  base = origin(res.url || START) || START;
+  const r = await resolveSite("streamingcommunity");
+  if (version) return { base: r.base, version };
+  const html = r.html || (await getText(`${r.base}/it`, { timeout: 8000 }).catch(() => ""));
   const page = html.match(/data-page="([^"]+)"/);
   try {
     version = JSON.parse(page[1].replace(/&quot;/g, '"').replace(/&amp;/g, "&")).version;
   } catch (_) {
     version = (html.match(/&quot;version&quot;:&quot;([^&]+)&quot;/) || [])[1] || "";
   }
-  return { base, version };
+  return { base: r.base, version };
 }
 
 function inertia(v) {

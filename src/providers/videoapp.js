@@ -6,11 +6,11 @@ import { defineProvider } from "../core/provider.js";
 import { makeStream } from "../core/streams.js";
 import { extract } from "../core/extractors.js";
 import { log } from "../core/http.js";
+import { siteBase } from "../core/domains.js";
 
 async function run(ctx) {
-  const url = ctx.isMovie
-    ? `https://videoapp.zip/e/movie/${ctx.tmdbId}`
-    : `https://videoapp.zip/e/tv/${ctx.tmdbId}/${ctx.season}/${ctx.episode}`;
+  const { base } = await siteBase("videoapp");
+  const url = ctx.isMovie ? `${base}/e/movie/${ctx.tmdbId}` : `${base}/e/tv/${ctx.tmdbId}/${ctx.season}/${ctx.episode}`;
   const res = await extract(url);
   if (!res) {
     log("sin vídeo en videoapp");

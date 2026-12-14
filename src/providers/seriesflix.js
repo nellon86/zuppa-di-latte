@@ -3,19 +3,14 @@
 // LATINO, SUBTITULADO) y codificados en base64.
 
 import { defineProvider } from "../core/provider.js";
+import { siteBase as resolveSite } from "../core/domains.js";
 import { getText, request, log, decodeHtml, absolute, allMatches, origin } from "../core/http.js";
 import { queries, titleMatches, yearMatches } from "../core/tmdb.js";
 import { resolveServers, spanishLang } from "../core/site.js";
 
-const START = "https://seriesflixhd.lol";
-let base = null;
-
-// El dominio cambia a menudo: se sigue la redirección del dominio conocido.
+// Dominio: el primero de domains.json que responde.
 async function siteBase() {
-  if (base) return base;
-  const res = await request(START + "/", { timeout: 8000 });
-  base = origin(res.url || START) || START;
-  return base;
+  return (await resolveSite("seriesflix")).base;
 }
 
 async function findSeries(ctx) {

@@ -110,11 +110,11 @@ function origin(url) {
   const m = String(url).match(/^(https?:\/\/[^/]+)/i);
   return m ? m[1] : "";
 }
-function absolute(base2, path) {
+function absolute(base, path) {
   if (!path) return path;
   if (/^https?:\/\//i.test(path)) return path;
   if (path.startsWith("//")) return "https:" + path;
-  return origin(base2) + (path.startsWith("/") ? "" : "/") + path;
+  return origin(base) + (path.startsWith("/") ? "" : "/") + path;
 }
 function decodeHtml(s) {
   return String(s || "").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&#x27;/g, "'").replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)));
@@ -593,12 +593,12 @@ async function pickBestVariant(stream, fetchText) {
   const title = stream.title && stream.quality ? stream.title.replace(` \xB7 ${stream.quality} \xB7 `, ` \xB7 ${quality} \xB7 `) : stream.title;
   return Object.assign({}, stream, { url, quality, title });
 }
-function resolveUrl(base2, uri) {
+function resolveUrl(base, uri) {
   if (/^https?:\/\//i.test(uri)) return uri;
-  if (uri.startsWith("//")) return base2.split(":")[0] + ":" + uri;
-  const origin2 = (base2.match(/^https?:\/\/[^/]+/i) || [""])[0];
+  if (uri.startsWith("//")) return base.split(":")[0] + ":" + uri;
+  const origin2 = (base.match(/^https?:\/\/[^/]+/i) || [""])[0];
   if (uri.startsWith("/")) return origin2 + uri;
-  const dir = base2.split("?")[0].replace(/[^/]*$/, "");
+  const dir = base.split("?")[0].replace(/[^/]*$/, "");
   const parts = (dir.slice(origin2.length) + uri).split("/");
   const out = [];
   for (const p of parts) {
@@ -668,6 +668,188 @@ function defineProvider({ id, run: run2, timeout = 25e3, titles = true, kind = "
     }
   }
   return getStreams2;
+}
+
+// domains.json
+var domains_default = {
+  _info: "Dominios de cada web, en orden de preferencia: el scraper usa el primero que responde. Lo mantiene al d\xEDa la action 'dominios' (tools/check-domains.mjs). 'path' es la p\xE1gina que se abre para comprobar el dominio y 'marker' una expresi\xF3n que tiene que aparecer en ella (para no aceptar dominios aparcados o clones). 'streamflix' indica d\xF3nde buscar el dominio en el c\xF3digo de Streamflix Reborn.",
+  sites: {
+    cine24h: {
+      domains: [
+        "https://cine24h.online"
+      ],
+      path: "/",
+      marker: "CINE24H|Cine24h",
+      streamflix: {
+        file: "Cine24hProvider.kt",
+        var: "baseUrl"
+      }
+    },
+    poseidonhd2: {
+      domains: [
+        "https://www.poseidonhd2.co"
+      ],
+      path: "/",
+      marker: "__NEXT_DATA__[\\s\\S]*PoseidonHD|PoseidonHD[\\s\\S]*__NEXT_DATA__",
+      streamflix: {
+        file: "../utils/UserPreferences.kt",
+        var: "DEFAULT_POSEIDON_DOMAIN"
+      }
+    },
+    seriesflix: {
+      domains: [
+        "https://seriesflixhd.homes",
+        "https://seriesflixhd.lol"
+      ],
+      path: "/",
+      marker: "SERIESFLIX|SeriesFlix",
+      streamflix: {
+        file: "SeriesFlixProvider.kt",
+        var: "baseUrl"
+      }
+    },
+    pelisflixhd: {
+      domains: [
+        "https://pelisflixhd.love",
+        "https://pelisflixhd.win"
+      ],
+      path: "/",
+      marker: "PELISFLIX|Pelisflix",
+      streamflix: {
+        file: "PelisflixHdProvider.kt",
+        var: "baseUrl"
+      }
+    },
+    seriesturcas: {
+      domains: [
+        "https://kaj.seriesturcastv.to",
+        "https://tbg.seriesturcastv.to"
+      ],
+      path: "/home/",
+      marker: "Series Turcas",
+      streamflix: {
+        file: "SeriesTurcasProvider.kt",
+        var: "baseUrl"
+      }
+    },
+    streamingcommunity: {
+      domains: [
+        "https://streamingunity.day",
+        "https://streamingunity.fun"
+      ],
+      path: "/it",
+      marker: "data-page=[\\s\\S]*StreamingCommunity|StreamingCommunity[\\s\\S]*data-page=",
+      streamflix: {
+        file: "StreamingCommunityProvider.kt",
+        var: "DEFAULT_DOMAIN"
+      }
+    },
+    cb01: {
+      domains: [
+        "https://cb01one.site",
+        "https://cb01official.uno"
+      ],
+      path: "/",
+      marker: "CB01",
+      streamflix: {
+        file: "CB01Provider.kt",
+        var: "baseUrl"
+      }
+    },
+    animeunity: {
+      domains: [
+        "https://animeunity.cv",
+        "https://animeunity.cx"
+      ],
+      path: "/",
+      marker: "AnimeUnity",
+      streamflix: {
+        file: "AnimeUnityProvider.kt",
+        var: "DEFAULT_BASE_URL"
+      }
+    },
+    animesaturn: {
+      domains: [
+        "https://www.animesaturn.net"
+      ],
+      path: "/",
+      marker: "AnimeSaturn",
+      streamflix: {
+        file: "AnimeSaturnProvider.kt",
+        var: "baseUrl"
+      }
+    },
+    animeworld: {
+      domains: [
+        "https://www.animeworld.ac"
+      ],
+      path: "/",
+      marker: "AnimeWorld",
+      streamflix: {
+        file: "AnimeWorldProvider.kt",
+        var: "URL"
+      }
+    },
+    embed69: {
+      domains: [
+        "https://embed69.org"
+      ],
+      path: "/f/tt1375666/",
+      marker: "dataLink",
+      headers: {
+        Referer: "https://flixlatam.com/"
+      }
+    },
+    videoapp: {
+      domains: [
+        "https://videoapp.zip"
+      ],
+      path: "/e/movie/27205",
+      marker: 'id="frame"'
+    },
+    moviemaster: {
+      domains: [
+        "https://api.moviemaster.lat"
+      ],
+      path: "/e/movie/27205",
+      marker: "PM_UI",
+      headers: {
+        Referer: "https://api.moviemaster.lat/",
+        "Sec-Fetch-Dest": "iframe",
+        "Sec-Fetch-Mode": "navigate"
+      }
+    }
+  }
+};
+
+// src/core/domains.js
+var cache = {};
+function blocked(status, text) {
+  return (status === 403 || status === 503) && /Just a moment|cf-chl|DDoS-Guard|Attention Required/i.test(text.slice(0, 3e3));
+}
+async function siteBase(id) {
+  if (cache[id]) return cache[id];
+  const site = domains_default.sites[id];
+  if (site.domains.length === 1) {
+    cache[id] = { base: site.domains[0], html: "" };
+    return cache[id];
+  }
+  for (const d of site.domains) {
+    try {
+      const res = await request(d + (site.path || "/"), { headers: site.headers || {}, timeout: 6e3 });
+      const html = await res.text();
+      if (res.ok && !blocked(res.status, html)) {
+        cache[id] = { base: origin(res.url || d) || d, html };
+        if (d !== site.domains[0]) log("dominio alternativo", cache[id].base);
+        return cache[id];
+      }
+      log("dominio no responde", d, res.status);
+    } catch (e) {
+      log("dominio falla", d, e && e.message);
+    }
+  }
+  cache[id] = { base: site.domains[0], html: "" };
+  return cache[id];
 }
 
 // src/core/extractors.js
@@ -876,8 +1058,8 @@ async function dood(url) {
   const finalUrl = res.url || embed;
   const md5 = (html.match(/\/pass_md5\/[^'"\s<]+/) || [])[0];
   if (!md5) return null;
-  const base2 = origin(finalUrl);
-  const prefix = (await getText(base2 + md5, { headers: { Referer: finalUrl }, timeout: 6e3 })).trim();
+  const base = origin(finalUrl);
+  const prefix = (await getText(base + md5, { headers: { Referer: finalUrl }, timeout: 6e3 })).trim();
   if (!/^https?:/.test(prefix)) return null;
   const token = (html.match(/[?&]token=([A-Za-z0-9_-]+)/) || [])[1] || md5.split("/").pop();
   const abc = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
@@ -885,7 +1067,7 @@ async function dood(url) {
   for (let k = 0; k < 10; k++) rnd += abc[Math.floor(Math.random() * abc.length)];
   return {
     url: `${prefix}${rnd}?token=${token}&expiry=${Date.now()}`,
-    headers: { Referer: base2 + "/" },
+    headers: { Referer: base + "/" },
     quality: "HD",
     format: "mp4"
   };
@@ -1034,20 +1216,15 @@ async function resolveServers(ctx, list, { source, providerId, referer, perLang 
 }
 
 // src/providers/seriesturcas.js
-var START = "https://tbg.seriesturcastv.to";
-var base = null;
-async function siteBase() {
-  if (base) return base;
-  const res = await request(START + "/home/", { timeout: 8e3 });
-  base = origin(res.url || START) || START;
-  return base;
+async function siteBase2() {
+  return (await siteBase("seriesturcas")).base;
 }
 function matches(title, ctx) {
   const parts = [title].concat((title.match(/^(.*?)\s*\((.*)\)\s*$/) || []).slice(1));
   return parts.some((p) => p && titleMatches(p, ctx));
 }
 async function findSeries(ctx) {
-  const B = await siteBase();
+  const B = await siteBase2();
   for (const q of queries(ctx, ["original", "es", "en"])) {
     const html = await getText(`${B}/?s=${encodeURIComponent(q)}`).catch(() => "");
     const cands = allMatches(html, /<a class="title"[^>]*href="([^"]+)"[^>]*>([^<]+)<\/a>/).map((m) => ({ href: absolute(B, m[1]), title: decodeHtml(m[2]) })).filter((c) => matches(c.title, ctx));
@@ -1067,7 +1244,7 @@ async function run(ctx) {
     log("no encontrada");
     return [];
   }
-  const B = await siteBase();
+  const B = await siteBase2();
   const n = absoluteEpisode(ctx);
   const ep = allMatches(show.html, /<a[^>]+class="[^"]*episod[^"]*"[^>]+href="([^"]+)"|<a[^>]+href="([^"]+)"[^>]+class="[^"]*episod[^"]*"/).map((m) => absolute(B, m[1] || m[2])).find((u) => new RegExp(`capitulo-${n}/?$`).test(u));
   if (!ep) {

@@ -3,18 +3,14 @@
 // Castellano", "Español Latino", "Subtitulado").
 
 import { defineProvider } from "../core/provider.js";
+import { siteBase as resolveSite } from "../core/domains.js";
 import { getText, request, log, decodeHtml, absolute, allMatches, origin } from "../core/http.js";
 import { queries, titleMatches, yearMatches, pad2 } from "../core/tmdb.js";
 import { resolveServers, spanishLang } from "../core/site.js";
 
-const START = "https://pelisflixhd.win";
-let base = null;
-
+// Dominio: el primero de domains.json que responde.
 async function siteBase() {
-  if (base) return base;
-  const res = await request(START + "/", { timeout: 8000 });
-  base = origin(res.url || START) || START;
-  return base;
+  return (await resolveSite("pelisflixhd")).base;
 }
 
 function pageYear(html) {

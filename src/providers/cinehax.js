@@ -5,12 +5,15 @@
 import { defineProvider } from "../core/provider.js";
 import { makeStream } from "../core/streams.js";
 import { getText, getJson, log } from "../core/http.js";
+import { siteBase, primaryDomain } from "../core/domains.js";
 
-const API = "https://api.moviemaster.lat";
+// API de MovieMaster: el primero de domains.json que responde.
+let API = primaryDomain("moviemaster");
 const LANG = { LAT: "es-lat", ESP: "es-cast", SUB: "es-sub" };
 const TRIES_PER_LANG = 2;
 
 async function run(ctx) {
+  API = (await siteBase("moviemaster")).base;
   const kind = ctx.isMovie ? "movie" : "tv";
   const embed = ctx.isMovie ? `${API}/e/movie/${ctx.tmdbId}` : `${API}/e/tv/${ctx.tmdbId}/${ctx.season}/${ctx.episode}`;
   const html = await getText(embed, {

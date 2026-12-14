@@ -5,18 +5,14 @@
 // necesita claves privadas.
 
 import { defineProvider } from "../core/provider.js";
+import { siteBase as resolveSite } from "../core/domains.js";
 import { request, getText, log, decodeHtml, allMatches, origin } from "../core/http.js";
 import { queries, slugify, titleMatches, pad2 } from "../core/tmdb.js";
 import { resolveServers } from "../core/site.js";
 
-const START = "https://cb01official.uno";
-let base = null;
-
+// Dominio: el primero de domains.json que responde.
 async function siteBase() {
-  if (base) return base;
-  const res = await request(START + "/", { timeout: 8000 });
-  base = origin(res.url || START) || START;
-  return base;
+  return (await resolveSite("cb01")).base;
 }
 
 async function tryPage(url) {

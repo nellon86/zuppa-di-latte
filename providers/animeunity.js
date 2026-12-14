@@ -395,8 +395,8 @@ function searchQueries(ctx, max = 3) {
   };
   add(ctx.romaji);
   add(ctx.english);
-  const base2 = cleanQuery(ctx.romaji || ctx.english).replace(/\b(season|part|cour)\s*\d+\b|\b\d+(st|nd|rd|th)\s+season\b/gi, "").replace(/\s+/g, " ").trim();
-  if (base2.length >= 3) add(base2);
+  const base = cleanQuery(ctx.romaji || ctx.english).replace(/\b(season|part|cour)\s*\d+\b|\b\d+(st|nd|rd|th)\s+season\b/gi, "").replace(/\s+/g, " ").trim();
+  if (base.length >= 3) add(base);
   return out.slice(0, max);
 }
 
@@ -563,12 +563,12 @@ async function pickBestVariant(stream, fetchText) {
   const title = stream.title && stream.quality ? stream.title.replace(` \xB7 ${stream.quality} \xB7 `, ` \xB7 ${quality} \xB7 `) : stream.title;
   return Object.assign({}, stream, { url, quality, title });
 }
-function resolveUrl(base2, uri) {
+function resolveUrl(base, uri) {
   if (/^https?:\/\//i.test(uri)) return uri;
-  if (uri.startsWith("//")) return base2.split(":")[0] + ":" + uri;
-  const origin2 = (base2.match(/^https?:\/\/[^/]+/i) || [""])[0];
+  if (uri.startsWith("//")) return base.split(":")[0] + ":" + uri;
+  const origin2 = (base.match(/^https?:\/\/[^/]+/i) || [""])[0];
   if (uri.startsWith("/")) return origin2 + uri;
-  const dir = base2.split("?")[0].replace(/[^/]*$/, "");
+  const dir = base.split("?")[0].replace(/[^/]*$/, "");
   const parts = (dir.slice(origin2.length) + uri).split("/");
   const out = [];
   for (const p of parts) {
@@ -640,6 +640,188 @@ function defineProvider({ id, run: run2, timeout = 25e3, titles = true, kind = "
   return getStreams2;
 }
 
+// domains.json
+var domains_default = {
+  _info: "Dominios de cada web, en orden de preferencia: el scraper usa el primero que responde. Lo mantiene al d\xEDa la action 'dominios' (tools/check-domains.mjs). 'path' es la p\xE1gina que se abre para comprobar el dominio y 'marker' una expresi\xF3n que tiene que aparecer en ella (para no aceptar dominios aparcados o clones). 'streamflix' indica d\xF3nde buscar el dominio en el c\xF3digo de Streamflix Reborn.",
+  sites: {
+    cine24h: {
+      domains: [
+        "https://cine24h.online"
+      ],
+      path: "/",
+      marker: "CINE24H|Cine24h",
+      streamflix: {
+        file: "Cine24hProvider.kt",
+        var: "baseUrl"
+      }
+    },
+    poseidonhd2: {
+      domains: [
+        "https://www.poseidonhd2.co"
+      ],
+      path: "/",
+      marker: "__NEXT_DATA__[\\s\\S]*PoseidonHD|PoseidonHD[\\s\\S]*__NEXT_DATA__",
+      streamflix: {
+        file: "../utils/UserPreferences.kt",
+        var: "DEFAULT_POSEIDON_DOMAIN"
+      }
+    },
+    seriesflix: {
+      domains: [
+        "https://seriesflixhd.homes",
+        "https://seriesflixhd.lol"
+      ],
+      path: "/",
+      marker: "SERIESFLIX|SeriesFlix",
+      streamflix: {
+        file: "SeriesFlixProvider.kt",
+        var: "baseUrl"
+      }
+    },
+    pelisflixhd: {
+      domains: [
+        "https://pelisflixhd.love",
+        "https://pelisflixhd.win"
+      ],
+      path: "/",
+      marker: "PELISFLIX|Pelisflix",
+      streamflix: {
+        file: "PelisflixHdProvider.kt",
+        var: "baseUrl"
+      }
+    },
+    seriesturcas: {
+      domains: [
+        "https://kaj.seriesturcastv.to",
+        "https://tbg.seriesturcastv.to"
+      ],
+      path: "/home/",
+      marker: "Series Turcas",
+      streamflix: {
+        file: "SeriesTurcasProvider.kt",
+        var: "baseUrl"
+      }
+    },
+    streamingcommunity: {
+      domains: [
+        "https://streamingunity.day",
+        "https://streamingunity.fun"
+      ],
+      path: "/it",
+      marker: "data-page=[\\s\\S]*StreamingCommunity|StreamingCommunity[\\s\\S]*data-page=",
+      streamflix: {
+        file: "StreamingCommunityProvider.kt",
+        var: "DEFAULT_DOMAIN"
+      }
+    },
+    cb01: {
+      domains: [
+        "https://cb01one.site",
+        "https://cb01official.uno"
+      ],
+      path: "/",
+      marker: "CB01",
+      streamflix: {
+        file: "CB01Provider.kt",
+        var: "baseUrl"
+      }
+    },
+    animeunity: {
+      domains: [
+        "https://animeunity.cv",
+        "https://animeunity.cx"
+      ],
+      path: "/",
+      marker: "AnimeUnity",
+      streamflix: {
+        file: "AnimeUnityProvider.kt",
+        var: "DEFAULT_BASE_URL"
+      }
+    },
+    animesaturn: {
+      domains: [
+        "https://www.animesaturn.net"
+      ],
+      path: "/",
+      marker: "AnimeSaturn",
+      streamflix: {
+        file: "AnimeSaturnProvider.kt",
+        var: "baseUrl"
+      }
+    },
+    animeworld: {
+      domains: [
+        "https://www.animeworld.ac"
+      ],
+      path: "/",
+      marker: "AnimeWorld",
+      streamflix: {
+        file: "AnimeWorldProvider.kt",
+        var: "URL"
+      }
+    },
+    embed69: {
+      domains: [
+        "https://embed69.org"
+      ],
+      path: "/f/tt1375666/",
+      marker: "dataLink",
+      headers: {
+        Referer: "https://flixlatam.com/"
+      }
+    },
+    videoapp: {
+      domains: [
+        "https://videoapp.zip"
+      ],
+      path: "/e/movie/27205",
+      marker: 'id="frame"'
+    },
+    moviemaster: {
+      domains: [
+        "https://api.moviemaster.lat"
+      ],
+      path: "/e/movie/27205",
+      marker: "PM_UI",
+      headers: {
+        Referer: "https://api.moviemaster.lat/",
+        "Sec-Fetch-Dest": "iframe",
+        "Sec-Fetch-Mode": "navigate"
+      }
+    }
+  }
+};
+
+// src/core/domains.js
+var cache = {};
+function blocked(status, text) {
+  return (status === 403 || status === 503) && /Just a moment|cf-chl|DDoS-Guard|Attention Required/i.test(text.slice(0, 3e3));
+}
+async function siteBase(id) {
+  if (cache[id]) return cache[id];
+  const site = domains_default.sites[id];
+  if (site.domains.length === 1) {
+    cache[id] = { base: site.domains[0], html: "" };
+    return cache[id];
+  }
+  for (const d of site.domains) {
+    try {
+      const res = await request(d + (site.path || "/"), { headers: site.headers || {}, timeout: 6e3 });
+      const html = await res.text();
+      if (res.ok && !blocked(res.status, html)) {
+        cache[id] = { base: origin(res.url || d) || d, html };
+        if (d !== site.domains[0]) log("dominio alternativo", cache[id].base);
+        return cache[id];
+      }
+      log("dominio no responde", d, res.status);
+    } catch (e) {
+      log("dominio falla", d, e && e.message);
+    }
+  }
+  cache[id] = { base: site.domains[0], html: "" };
+  return cache[id];
+}
+
 // src/core/extractors.js
 async function vixcloud(url, referer) {
   const html = await getText(url, { headers: { Referer: referer || origin(url) + "/" }, timeout: 8e3 });
@@ -658,16 +840,11 @@ async function vixcloud(url, referer) {
 }
 
 // src/providers/animeunity.js
-var START = "https://animeunity.cx";
-var base = null;
-async function siteBase() {
-  if (base) return base;
-  const res = await request(START + "/", { timeout: 8e3 });
-  base = origin(res.url || START) || START;
-  return base;
+async function siteBase2() {
+  return (await siteBase("animeunity")).base;
 }
 async function findAnime(ctx) {
-  const B = await siteBase();
+  const B = await siteBase2();
   for (const q of searchQueries(ctx)) {
     const res = await getJson(`${B}/api/archive?query=${encodeURIComponent(q)}&page=1`, { headers: { Referer: `${B}/` } }).catch(() => null);
     const hit = (res && res.data || []).find((a) => Number(a.anilist_id) === ctx.anilistId || ctx.malId && Number(a.mal_id) === ctx.malId);
@@ -692,7 +869,7 @@ async function run(ctx) {
     log("no encontrado");
     return [];
   }
-  const B = await siteBase();
+  const B = await siteBase2();
   const ep = ctx.isMovie ? 1 : ctx.episode;
   const start = Math.floor((ep - 1) / 120) * 120 + 1;
   const list = await getJson(`${B}/api/anime/${anime.id}/episodes?start=${start}`, { headers: { Referer: `${B}/` } });

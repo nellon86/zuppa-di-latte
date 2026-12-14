@@ -4,19 +4,15 @@
 // reproducen con VixCloud.
 
 import { defineProvider } from "../core/provider.js";
+import { siteBase as resolveSite } from "../core/domains.js";
 import { getJson, getText, request, log, origin, settle, decodeHtml } from "../core/http.js";
 import { searchQueries } from "../core/mapping.js";
 import { vixcloud } from "../core/extractors.js";
 import { makeStream } from "../core/streams.js";
 
-const START = "https://animeunity.cx";
-let base = null;
-
+// Dominio: el primero de domains.json que responde.
 async function siteBase() {
-  if (base) return base;
-  const res = await request(START + "/", { timeout: 8000 });
-  base = origin(res.url || START) || START;
-  return base;
+  return (await resolveSite("animeunity")).base;
 }
 
 async function findAnime(ctx) {

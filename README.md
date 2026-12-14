@@ -47,6 +47,20 @@ Cada web es un scraper aparte: se pueden activar y desactivar por separado.
 - **MaxStream** (CB01 y otras): pasa por uprot, que necesita claves privadas.
 - Servidores sin soporte: **VidMoly** (exige cookie de sesión) y **Filemoon** (ahora es una aplicación web).
 
+## Dominios
+
+Los dominios de cada web están en [`domains.json`](domains.json), en orden de preferencia: cada scraper usa el primero que responde y los demás son alternativas.
+
+La action **dominios** los revisa cada lunes. También se puede lanzar a mano en *Actions → dominios → Run workflow*, indicando las webs (`cb01,seriesflix`) o dejándolo vacío para revisarlas todas. Para cada web:
+
+1. Abre cada dominio, sigue las redirecciones y comprueba que la página es la web correcta (expresión `marker`), no un dominio aparcado o un clon.
+2. Busca dominios nuevos: adonde redirige el conocido, el que usa [Streamflix Reborn](https://git.gay/streamflix-reborn2/streamflix) y, si todos los conocidos están muertos, el mismo nombre con otras terminaciones (.lol, .site…).
+3. Un dominio nuevo verificado se guarda directamente en `main`, con nueva versión del plugin para que Nuvio lo descargue. Si el anterior también funciona, se queda como alternativa; si estaba muerto, se quita.
+4. Antes de guardar, prueba el scraper con el dominio nuevo; si no encuentra ninguna fuente, deja el anterior.
+5. Si una web deja de funcionar y no encuentra sustituto, abre una incidencia con la etiqueta `dominios` (o comenta en la abierta). Cuando una revisión completa sale bien, la cierra.
+
+Las webs que bloquean a los servidores de GitHub (Cine24h, AnimeUnity) no se pueden comprobar desde la action: no se tocan salvo que redirijan a un dominio verificable.
+
 ## Desarrollo
 
 ```
@@ -55,6 +69,7 @@ npm run build        # genera providers/*.js y manifest.json
 npm test             # prueba todos los scrapers con tests/cases.json
 node tools/test.mjs cb01,embed69   # solo algunos
 TV=1 npm test        # simula Nuvio TV (sin setTimeout)
+node tools/check-domains.mjs cb01  # revisa dominios (STREAMFLIX_DIR=… para usar Streamflix Reborn)
 ```
 
 - El código está en `src/` y se empaqueta con esbuild en un archivo por scraper (`providers/`). No editar `providers/` a mano.

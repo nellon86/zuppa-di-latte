@@ -1,0 +1,81 @@
+name: dominios
+# Revisa los dominios de las webs cada lunes y cuando se lanza a mano
+# (Actions → dominios → Run workflow). Guarda los dominios nuevos verificados
+# directamente en main y abre una incidencia si alguna web deja de funcionar.
+on:
+  schedule:
+    - cron: "41 5 * * 1"
+  workflow_dispatch:
+    inputs:
+      sites:
+        description: "Webs a revisar, separadas por comas (vacío = todas). Ej.: cb01,seriesflix"
+        required: false
+permissions:
+  contents: write
+  issues: write
+concurrency:
+  group: dominios
+  cancel-in-progress: false
+jobs:
+  domains:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-audit --no-fund
+
+      - name: Código de Streamflix Reborn (para buscar dominios nuevos)
+        continue-on-error: true
+        run: git clone --depth 1 https://git.gay/streamflix-reborn2/streamflix /tmp/streamflix
+
+      - name: Revisar dominios
+        env:
+          STREAMFLIX_DIR: /tmp/streamflix/app/src/main/java/com/streamflixreborn/streamflix/providers
+        run: node tools/check-domains.mjs "${{ github.event.inputs.sites }}"
+
+      - name: Probar los scrapers con dominio nuevo
+        run: |
+          ids=$(node -e 'const r=require("./tests/domain-report.json");const m={moviemaster:"cinehax"};console.log(r.changed.map(x=>m[x]||x).join(","))')
+          echo "Scrapers a probar: ${ids:-ninguno}"
+          if [ -n "$ids" ]; then
+            npm run build
+            node tools/test.mjs "$ids" || true
+          fi
+
+      - name: Confirmar cambios
+        id: final
+        run: node tools/finalize-domains.mjs
+
+      - name: Guardar en main
+        if: steps.final.outputs.kept != ''
+        run: |
+          if git diff --quiet domains.json; then echo "Sin cambios"; exit 0; fi
+          # Nueva versión: sin ella Nuvio no descarga los scrapers actualizados.
+          node -e 'const fs=require("fs");const p=JSON.parse(fs.readFileSync("package.json"));const v=p.version.split(".").map(Number);v[2]++;p.version=v.join(".");fs.writeFileSync("package.json",JSON.stringify(p,null,2)+"\n");console.log(p.version)'
+          npm run build
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add domains.json package.json manifest.json providers
+          git commit -m "Dominios actualizados: ${{ steps.final.outputs.kept }}"
+          git push
+
+      - name: Incidencia
+        if: always() && steps.final.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PROBLEMS: ${{ steps.final.outputs.problems }}
+        run: |
+          open=$(gh issue list --label dominios --state open --json number -q '.[0].number' 2>/dev/null || true)
+          if [ "$PROBLEMS" = "true" ]; then
+            gh label create dominios --color D93F0B --description "Webs que han dejado de funcionar" --force
+            if [ -n "$open" ]; then
+              gh issue comment "$open" --body-file tests/domain-report.md
+            else
+              gh issue create --title "Dominios: hay webs que no funcionan" --label dominios --body-file tests/domain-report.md
+            fi
+          elif [ -n "$open" ] && [ -z "${{ github.event.inputs.sites }}" ]; then
+            gh issue comment "$open" --body "Revisión completa sin problemas: se cierra."
+            gh issue close "$open"
+          fi

@@ -644,6 +644,196 @@ function defineProvider({ id, run: run2, timeout = 25e3, titles = true, kind = "
   return getStreams2;
 }
 
+// domains.json
+var domains_default = {
+  _info: "Dominios de cada web, en orden de preferencia: el scraper usa el primero que responde. Lo mantiene al d\xEDa la action 'dominios' (tools/check-domains.mjs). 'path' es la p\xE1gina que se abre para comprobar el dominio y 'marker' una expresi\xF3n que tiene que aparecer en ella (para no aceptar dominios aparcados o clones). 'streamflix' indica d\xF3nde buscar el dominio en el c\xF3digo de Streamflix Reborn.",
+  sites: {
+    cine24h: {
+      domains: [
+        "https://cine24h.online"
+      ],
+      path: "/",
+      marker: "CINE24H|Cine24h",
+      streamflix: {
+        file: "Cine24hProvider.kt",
+        var: "baseUrl"
+      }
+    },
+    poseidonhd2: {
+      domains: [
+        "https://www.poseidonhd2.co"
+      ],
+      path: "/",
+      marker: "__NEXT_DATA__[\\s\\S]*PoseidonHD|PoseidonHD[\\s\\S]*__NEXT_DATA__",
+      streamflix: {
+        file: "../utils/UserPreferences.kt",
+        var: "DEFAULT_POSEIDON_DOMAIN"
+      }
+    },
+    seriesflix: {
+      domains: [
+        "https://seriesflixhd.homes",
+        "https://seriesflixhd.lol"
+      ],
+      path: "/",
+      marker: "SERIESFLIX|SeriesFlix",
+      streamflix: {
+        file: "SeriesFlixProvider.kt",
+        var: "baseUrl"
+      }
+    },
+    pelisflixhd: {
+      domains: [
+        "https://pelisflixhd.love",
+        "https://pelisflixhd.win"
+      ],
+      path: "/",
+      marker: "PELISFLIX|Pelisflix",
+      streamflix: {
+        file: "PelisflixHdProvider.kt",
+        var: "baseUrl"
+      }
+    },
+    seriesturcas: {
+      domains: [
+        "https://kaj.seriesturcastv.to",
+        "https://tbg.seriesturcastv.to"
+      ],
+      path: "/home/",
+      marker: "Series Turcas",
+      streamflix: {
+        file: "SeriesTurcasProvider.kt",
+        var: "baseUrl"
+      }
+    },
+    streamingcommunity: {
+      domains: [
+        "https://streamingunity.day",
+        "https://streamingunity.fun"
+      ],
+      path: "/it",
+      marker: "data-page=[\\s\\S]*StreamingCommunity|StreamingCommunity[\\s\\S]*data-page=",
+      streamflix: {
+        file: "StreamingCommunityProvider.kt",
+        var: "DEFAULT_DOMAIN"
+      }
+    },
+    cb01: {
+      domains: [
+        "https://cb01one.site",
+        "https://cb01official.uno"
+      ],
+      path: "/",
+      marker: "CB01",
+      streamflix: {
+        file: "CB01Provider.kt",
+        var: "baseUrl"
+      }
+    },
+    animeunity: {
+      domains: [
+        "https://animeunity.cv",
+        "https://animeunity.cx"
+      ],
+      path: "/",
+      marker: "AnimeUnity",
+      streamflix: {
+        file: "AnimeUnityProvider.kt",
+        var: "DEFAULT_BASE_URL"
+      }
+    },
+    animesaturn: {
+      domains: [
+        "https://www.animesaturn.net"
+      ],
+      path: "/",
+      marker: "AnimeSaturn",
+      streamflix: {
+        file: "AnimeSaturnProvider.kt",
+        var: "baseUrl"
+      }
+    },
+    animeworld: {
+      domains: [
+        "https://www.animeworld.ac"
+      ],
+      path: "/",
+      marker: "AnimeWorld",
+      streamflix: {
+        file: "AnimeWorldProvider.kt",
+        var: "URL"
+      }
+    },
+    embed69: {
+      domains: [
+        "https://embed69.org"
+      ],
+      path: "/f/tt1375666/",
+      marker: "dataLink",
+      headers: {
+        Referer: "https://flixlatam.com/"
+      }
+    },
+    videoapp: {
+      domains: [
+        "https://videoapp.zip"
+      ],
+      path: "/e/movie/27205",
+      marker: 'id="frame"'
+    },
+    moviemaster: {
+      domains: [
+        "https://api.moviemaster.lat"
+      ],
+      path: "/e/movie/27205",
+      marker: "PM_UI",
+      headers: {
+        Referer: "https://api.moviemaster.lat/",
+        "Sec-Fetch-Dest": "iframe",
+        "Sec-Fetch-Mode": "navigate"
+      }
+    }
+  }
+};
+
+// src/core/domains.js
+var cache = {};
+function domainsOf(id) {
+  const site = domains_default.sites[id];
+  if (!site) throw new Error("sitio sin dominios: " + id);
+  return site.domains;
+}
+function primaryDomain(id) {
+  return domainsOf(id)[0];
+}
+function blocked(status, text) {
+  return (status === 403 || status === 503) && /Just a moment|cf-chl|DDoS-Guard|Attention Required/i.test(text.slice(0, 3e3));
+}
+async function siteBase(id) {
+  if (cache[id]) return cache[id];
+  const site = domains_default.sites[id];
+  if (site.domains.length === 1) {
+    cache[id] = { base: site.domains[0], html: "" };
+    return cache[id];
+  }
+  for (const d of site.domains) {
+    try {
+      const res = await request(d + (site.path || "/"), { headers: site.headers || {}, timeout: 6e3 });
+      const html = await res.text();
+      if (res.ok && !blocked(res.status, html)) {
+        cache[id] = { base: origin(res.url || d) || d, html };
+        if (d !== site.domains[0]) log("dominio alternativo", cache[id].base);
+        return cache[id];
+      }
+      log("dominio no responde", d, res.status);
+    } catch (e) {
+      log("dominio falla", d, e && e.message);
+    }
+  }
+  cache[id] = { base: site.domains[0], html: "" };
+  return cache[id];
+}
+
 // src/core/extractors.js
 function unpack(source) {
   const m = source.match(/}\s*\(\s*(['"])([\s\S]*?)\1\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*(['"])([\s\S]*?)\5\.split\(\s*['"]\|['"]\s*\)/);
@@ -1008,7 +1198,7 @@ async function resolveServers(ctx, list, { source, providerId, referer, perLang 
 }
 
 // src/providers/poseidonhd2.js
-var BASE = "https://www.poseidonhd2.co";
+var BASE = primaryDomain("poseidonhd2");
 var HEADERS = { Referer: `${BASE}/` };
 var LANG = { latino: "es-lat", spanish: "es-cast", english: "es-sub" };
 function nextData(html) {
@@ -1035,6 +1225,8 @@ async function unwrap(url) {
   return m ? decodeHtml(m[1]) : null;
 }
 async function run(ctx) {
+  BASE = (await siteBase("poseidonhd2")).base;
+  HEADERS.Referer = `${BASE}/`;
   const path = await findPath(ctx);
   if (!path) {
     log("no encontrada");

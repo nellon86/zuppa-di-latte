@@ -4,11 +4,13 @@
 // del servidor real.
 
 import { defineProvider } from "../core/provider.js";
+import { siteBase, primaryDomain } from "../core/domains.js";
 import { getText, log, decodeHtml, allMatches, settle } from "../core/http.js";
 import { queries, titleMatches, yearMatches } from "../core/tmdb.js";
 import { resolveServers, spanishLang } from "../core/site.js";
 
-const BASE = "https://cine24h.online";
+// Dominio: el primero de domains.json que responde (se fija al empezar).
+let BASE = primaryDomain("cine24h");
 const HEADERS = { Referer: `${BASE}/` };
 
 function pageYear(html) {
@@ -47,6 +49,8 @@ async function serversFrom(html) {
 }
 
 async function run(ctx) {
+  BASE = (await siteBase("cine24h")).base;
+  HEADERS.Referer = `${BASE}/`;
   const item = await findItem(ctx);
   if (!item) {
     log("no encontrada");

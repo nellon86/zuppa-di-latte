@@ -3,18 +3,14 @@
 // Los capítulos van numerados de seguido, sin temporadas.
 
 import { defineProvider } from "../core/provider.js";
+import { siteBase as resolveSite } from "../core/domains.js";
 import { getText, request, log, decodeHtml, absolute, allMatches, origin } from "../core/http.js";
 import { queries, titleMatches, yearMatches, absoluteEpisode } from "../core/tmdb.js";
 import { resolveServers } from "../core/site.js";
 
-const START = "https://tbg.seriesturcastv.to";
-let base = null;
-
+// Dominio: el primero de domains.json que responde.
 async function siteBase() {
-  if (base) return base;
-  const res = await request(START + "/home/", { timeout: 8000 });
-  base = origin(res.url || START) || START;
-  return base;
+  return (await resolveSite("seriesturcas")).base;
 }
 
 function matches(title, ctx) {

@@ -3,10 +3,12 @@
 
 import { getText, getJson, log, decodeHtml } from "../core/http.js";
 import { defineProvider } from "../core/provider.js";
+import { siteBase, primaryDomain } from "../core/domains.js";
 import { makeStream, guessFormat } from "../core/streams.js";
 import { titleScore, searchQueries } from "../core/mapping.js";
 
-const BASE = "https://www.animesaturn.net";
+// Dominio: el primero de domains.json que responde (se fija al empezar).
+let BASE = primaryDomain("animesaturn");
 const HEADERS = { Referer: `${BASE}/` };
 
 async function search(q, dub) {
@@ -50,6 +52,8 @@ function xorDecode(b64, key) {
 }
 
 export async function runFor(ctx, dub, providerId) {
+  BASE = (await siteBase("animesaturn")).base;
+  HEADERS.Referer = `${BASE}/`;
   const href = await findAnime(ctx, dub);
   if (!href) return [];
   const page = await getText(`${BASE}${href}/ep-${ctx.isMovie ? 1 : ctx.episode}`, { headers: HEADERS });
