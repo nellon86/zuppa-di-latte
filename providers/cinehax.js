@@ -691,6 +691,7 @@ var domains_default = {
     },
     cb01: {
       domains: [
+        "https://cb01one.website",
         "https://cb01one.site",
         "https://cb01official.uno"
       ],

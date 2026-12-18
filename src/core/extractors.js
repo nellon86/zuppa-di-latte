@@ -1,6 +1,7 @@
 // Extractores de servidores de vídeo externos: reciben la URL del reproductor
 // incrustado y devuelven { url, headers, quality } o null.
 
+import CryptoJS from "crypto-js";
 import { getText, request, origin, absolute, log, decodeHtml, HAS_TIMERS } from "./http.js";
 
 // Desempaqueta código "eval(function(p,a,c,k,e,d)...)".
@@ -55,16 +56,74 @@ async function zilla(url) {
 // espejos que sí sirven la página completa.
 const WISH_MIRRORS = ["swdyu.com", "playerwish.com", "embedwish.com"];
 
+// Página del reproductor y dirección final (tras redirecciones).
 async function packedPage(url, referer) {
-  const html = await getText(url, { headers: { Referer: referer || origin(url) + "/" }, timeout: 6000 });
+  const res = await request(url, { headers: { Referer: referer || origin(url) + "/" }, timeout: 6000 });
+  const html = await res.text();
+  const finalUrl = res.url || url;
   const jump = html.length < 2000 && html.match(/location\.(?:replace|href)\s*[=(]\s*['"]([^'"]+)['"]/);
-  if (jump) return getText(absolute(url, jump[1]), { headers: { Referer: url }, timeout: 6000 });
-  return html;
+  if (jump) return { html: await getText(absolute(finalUrl, jump[1]), { headers: { Referer: finalUrl }, timeout: 6000 }), url: finalUrl };
+  return { html, url: finalUrl };
+}
+
+// VidHide nuevo (vidhigh-play y espejos): la página es solo un cargador. El
+// vídeo se pide a /api/stream/tracking con el identificador cifrado (AES-CBC;
+// clave = caracteres fijos + día actual, IV = caracteres fijos + dominio) y la
+// respuesta llega cifrada igual en la cabecera "x-tracking".
+const VH_KEY_CHARS = ["𝕊", "𝔼", "𝕮", "𝚁", "𝔼", "𝚃", "𝓚", "𝓔", "𝓨", "𝟙", "𝟚", "𝟛"];
+const VH_SALT_CHARS = ["🔐", "🗝️", "🔑", "🚪", "🛡️", "⚡"];
+
+function vhHex(chars) {
+  return chars.map((c) => c.codePointAt(0).toString(16)).join("");
+}
+
+function vhKeyIv(host) {
+  const key = (vhHex(VH_KEY_CHARS) + Math.floor(Date.now() / 864e5).toString(16)).slice(0, 32).padEnd(32, "0");
+  const hostHex = CryptoJS.enc.Utf8.parse(host).toString(CryptoJS.enc.Hex);
+  const iv = (vhHex(VH_SALT_CHARS) + hostHex).slice(0, 32).padEnd(32, "0");
+  return { key: CryptoJS.enc.Hex.parse(key), iv: CryptoJS.enc.Hex.parse(iv) };
+}
+
+async function vidhigh(pageUrl) {
+  const host = (pageUrl.match(/^https?:\/\/([^/?#]+)/) || [])[1];
+  const slug = pageUrl.split(/[?#]/)[0].split("/").filter(Boolean).pop();
+  if (!host || !slug) return null;
+  const { key, iv } = vhKeyIv(host);
+  const c = CryptoJS.AES.encrypt(slug, key, { iv, mode: CryptoJS.mode.CBC, padding: CryptoJS.pad.Pkcs7 }).ciphertext.toString(CryptoJS.enc.Hex);
+  const res = await request(`https://${host}/api/stream/tracking?c=${c}&transport=body`, {
+    headers: { Referer: pageUrl, Accept: "application/json, text/plain, */*" },
+    timeout: 6000,
+  });
+  let enc = res.headers && res.headers.get ? res.headers.get("x-tracking") : null;
+  if (!enc) {
+    try {
+      enc = (JSON.parse(await res.text()) || {}).tracking;
+    } catch (_) {}
+  }
+  if (!enc) return null;
+  const plain = CryptoJS.AES.decrypt({ ciphertext: CryptoJS.enc.Hex.parse(enc) }, key, { iv, mode: CryptoJS.mode.CBC, padding: CryptoJS.pad.Pkcs7 }).toString(CryptoJS.enc.Utf8);
+  const data = JSON.parse(plain);
+  const stream = data.stream || {};
+  const media = stream.hls || (stream.sources && stream.sources[0] && stream.sources[0].file) || stream.file;
+  if (!media) return null;
+  return { url: media, headers: { Referer: `https://${host}/`, Origin: `https://${host}` }, quality: "1080p", format: "m3u8" };
 }
 
 async function packedPlayer(url, referer) {
-  let pageUrl = url;
-  let html = await packedPage(url, referer).catch(() => "");
+  let page = await packedPage(url, referer).catch(() => ({ html: "", url }));
+  let pageUrl = page.url;
+  let html = page.html;
+  // Cargador vacío del VidHide nuevo: se usa su API.
+  if (html.indexOf("eval(function(p,a,c,k,e,d)") < 0 && /\/assets\/index-[^"]+\.js/.test(html) && /<title>Loading<\/title>/i.test(html)) {
+    const res = await vidhigh(pageUrl).catch((e) => {
+      log("vidhigh falla", e && e.message);
+      return null;
+    });
+    if (res) {
+      res.server = "VidHide";
+      return res;
+    }
+  }
   if (html.indexOf("eval(function(p,a,c,k,e,d)") < 0 && /wish|hglink|dhcplay|swdyu|cybervynx|davioad/i.test(url)) {
     const id = (url.match(/\/(?:e|f|v|embed)\/([a-z0-9]+)/i) || [])[1];
     // Sin temporizadores (Nuvio TV) una conexión colgada no se corta: un solo espejo.
@@ -338,7 +397,7 @@ export async function vixcloud(url, referer) {
   return { url: playlist, headers: { Referer: origin(url) + "/" }, quality: fhd ? "1080p" : "720p", format: "m3u8" };
 }
 
-const PACKED = /(vidhide|ryderjet|callistanise|filelions|streamwish|swdyu|wishembed|strwish|playerwish|dhcplay|hlswish|mivalyo|dinisglows|vidhidepro|vidhidevip|cdnwish|hglink|morencius|esprinahy|lulustream|luluvdo|lulu\.st|supervideo|streamhg|davioad|dumbalag)/i;
+const PACKED = /(vidhigh|vidhide|ryderjet|callistanise|filelions|streamwish|swdyu|wishembed|strwish|playerwish|dhcplay|hlswish|mivalyo|dinisglows|vidhidepro|vidhidevip|cdnwish|hglink|morencius|esprinahy|lulustream|luluvdo|lulu\.st|supervideo|streamhg|davioad|dumbalag)/i;
 
 const HOSTS = [
   { re: /videoapp\.zip/i, name: "Vimeos", fn: videoapp },

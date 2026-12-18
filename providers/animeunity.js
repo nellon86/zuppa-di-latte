@@ -1,8 +1,10 @@
 // Generado desde src/ con tools/build.mjs. No editar a mano.
 
+var __create = Object.create;
 var __defProp = Object.defineProperty;
 var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
 var __getOwnPropNames = Object.getOwnPropertyNames;
+var __getProtoOf = Object.getPrototypeOf;
 var __hasOwnProp = Object.prototype.hasOwnProperty;
 var __export = (target, all) => {
   for (var name in all)
@@ -16,6 +18,14 @@ var __copyProps = (to, from, except, desc) => {
   }
   return to;
 };
+var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__getProtoOf(mod)) : {}, __copyProps(
+  // If the importer is in node compatibility mode or this is not an ESM
+  // file that has been converted to a CommonJS file using a Babel-
+  // compatible transform (i.e. "__esModule" has not been set), then set
+  // "default" to the CommonJS "module.exports" for node compatibility.
+  isNodeMode || !mod || !mod.__esModule ? __defProp(target, "default", { value: mod, enumerable: true }) : target,
+  mod
+));
 var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
 
 // src/providers/animeunity.js
@@ -716,6 +726,7 @@ var domains_default = {
     },
     cb01: {
       domains: [
+        "https://cb01one.website",
         "https://cb01one.site",
         "https://cb01official.uno"
       ],
@@ -823,6 +834,7 @@ async function siteBase(id) {
 }
 
 // src/core/extractors.js
+var import_crypto_js = __toESM(require("crypto-js"), 1);
 async function vixcloud(url, referer) {
   const html = await getText(url, { headers: { Referer: referer || origin(url) + "/" }, timeout: 8e3 });
   const videoId = (html.match(/window\.video\s*=\s*\{\s*id\s*:\s*['"]?(\d+)/) || [])[1] || (url.match(/\/embed\/(\d+)/) || [])[1];

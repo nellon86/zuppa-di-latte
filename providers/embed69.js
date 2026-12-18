@@ -34,7 +34,7 @@ __export(embed69_exports, {
   getStreams: () => getStreams
 });
 module.exports = __toCommonJS(embed69_exports);
-var import_crypto_js = __toESM(require("crypto-js"), 1);
+var import_crypto_js2 = __toESM(require("crypto-js"), 1);
 
 // src/core/http.js
 var UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
@@ -651,6 +651,7 @@ function defineProvider({ id, run: run2, timeout = 25e3, titles = true, kind = "
 }
 
 // src/core/extractors.js
+var import_crypto_js = __toESM(require("crypto-js"), 1);
 function unpack(source) {
   const m = source.match(/}\s*\(\s*(['"])([\s\S]*?)\1\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*(['"])([\s\S]*?)\5\.split\(\s*['"]\|['"]\s*\)/);
   if (!m) return null;
@@ -693,21 +694,70 @@ async function zilla(url) {
 }
 var WISH_MIRRORS = ["swdyu.com", "playerwish.com", "embedwish.com"];
 async function packedPage(url, referer) {
-  const html = await getText(url, { headers: { Referer: referer || origin(url) + "/" }, timeout: 6e3 });
+  const res = await request(url, { headers: { Referer: referer || origin(url) + "/" }, timeout: 6e3 });
+  const html = await res.text();
+  const finalUrl = res.url || url;
   const jump = html.length < 2e3 && html.match(/location\.(?:replace|href)\s*[=(]\s*['"]([^'"]+)['"]/);
-  if (jump) return getText(absolute(url, jump[1]), { headers: { Referer: url }, timeout: 6e3 });
-  return html;
+  if (jump) return { html: await getText(absolute(finalUrl, jump[1]), { headers: { Referer: finalUrl }, timeout: 6e3 }), url: finalUrl };
+  return { html, url: finalUrl };
+}
+var VH_KEY_CHARS = ["\u{1D54A}", "\u{1D53C}", "\u{1D56E}", "\u{1D681}", "\u{1D53C}", "\u{1D683}", "\u{1D4DA}", "\u{1D4D4}", "\u{1D4E8}", "\u{1D7D9}", "\u{1D7DA}", "\u{1D7DB}"];
+var VH_SALT_CHARS = ["\u{1F510}", "\u{1F5DD}\uFE0F", "\u{1F511}", "\u{1F6AA}", "\u{1F6E1}\uFE0F", "\u26A1"];
+function vhHex(chars) {
+  return chars.map((c) => c.codePointAt(0).toString(16)).join("");
+}
+function vhKeyIv(host) {
+  const key = (vhHex(VH_KEY_CHARS) + Math.floor(Date.now() / 864e5).toString(16)).slice(0, 32).padEnd(32, "0");
+  const hostHex = import_crypto_js.default.enc.Utf8.parse(host).toString(import_crypto_js.default.enc.Hex);
+  const iv = (vhHex(VH_SALT_CHARS) + hostHex).slice(0, 32).padEnd(32, "0");
+  return { key: import_crypto_js.default.enc.Hex.parse(key), iv: import_crypto_js.default.enc.Hex.parse(iv) };
+}
+async function vidhigh(pageUrl) {
+  const host = (pageUrl.match(/^https?:\/\/([^/?#]+)/) || [])[1];
+  const slug = pageUrl.split(/[?#]/)[0].split("/").filter(Boolean).pop();
+  if (!host || !slug) return null;
+  const { key, iv } = vhKeyIv(host);
+  const c = import_crypto_js.default.AES.encrypt(slug, key, { iv, mode: import_crypto_js.default.mode.CBC, padding: import_crypto_js.default.pad.Pkcs7 }).ciphertext.toString(import_crypto_js.default.enc.Hex);
+  const res = await request(`https://${host}/api/stream/tracking?c=${c}&transport=body`, {
+    headers: { Referer: pageUrl, Accept: "application/json, text/plain, */*" },
+    timeout: 6e3
+  });
+  let enc = res.headers && res.headers.get ? res.headers.get("x-tracking") : null;
+  if (!enc) {
+    try {
+      enc = (JSON.parse(await res.text()) || {}).tracking;
+    } catch (_) {
+    }
+  }
+  if (!enc) return null;
+  const plain = import_crypto_js.default.AES.decrypt({ ciphertext: import_crypto_js.default.enc.Hex.parse(enc) }, key, { iv, mode: import_crypto_js.default.mode.CBC, padding: import_crypto_js.default.pad.Pkcs7 }).toString(import_crypto_js.default.enc.Utf8);
+  const data = JSON.parse(plain);
+  const stream = data.stream || {};
+  const media = stream.hls || stream.sources && stream.sources[0] && stream.sources[0].file || stream.file;
+  if (!media) return null;
+  return { url: media, headers: { Referer: `https://${host}/`, Origin: `https://${host}` }, quality: "1080p", format: "m3u8" };
 }
 async function packedPlayer(url, referer) {
-  let pageUrl = url;
-  let html = await packedPage(url, referer).catch(() => "");
+  let page = await packedPage(url, referer).catch(() => ({ html: "", url }));
+  let pageUrl = page.url;
+  let html = page.html;
+  if (html.indexOf("eval(function(p,a,c,k,e,d)") < 0 && /\/assets\/index-[^"]+\.js/.test(html) && /<title>Loading<\/title>/i.test(html)) {
+    const res = await vidhigh(pageUrl).catch((e) => {
+      log("vidhigh falla", e && e.message);
+      return null;
+    });
+    if (res) {
+      res.server = "VidHide";
+      return res;
+    }
+  }
   if (html.indexOf("eval(function(p,a,c,k,e,d)") < 0 && /wish|hglink|dhcplay|swdyu|cybervynx|davioad/i.test(url)) {
     const id = (url.match(/\/(?:e|f|v|embed)\/([a-z0-9]+)/i) || [])[1];
     for (const host of id ? HAS_TIMERS ? WISH_MIRRORS : WISH_MIRRORS.slice(0, 1) : []) {
       const alt = `https://${host}/e/${id}`;
-      const page = await getText(alt, { headers: { Referer: alt }, timeout: 6e3 }).catch(() => "");
-      if (page.indexOf("eval(function(p,a,c,k,e,d)") >= 0) {
-        html = page;
+      const page2 = await getText(alt, { headers: { Referer: alt }, timeout: 6e3 }).catch(() => "");
+      if (page2.indexOf("eval(function(p,a,c,k,e,d)") >= 0) {
+        html = page2;
         pageUrl = alt;
         break;
       }
@@ -933,7 +983,7 @@ async function vixcloud(url, referer) {
   if (fhd) playlist += "&h=1";
   return { url: playlist, headers: { Referer: origin(url) + "/" }, quality: fhd ? "1080p" : "720p", format: "m3u8" };
 }
-var PACKED = /(vidhide|ryderjet|callistanise|filelions|streamwish|swdyu|wishembed|strwish|playerwish|dhcplay|hlswish|mivalyo|dinisglows|vidhidepro|vidhidevip|cdnwish|hglink|morencius|esprinahy|lulustream|luluvdo|lulu\.st|supervideo|streamhg|davioad|dumbalag)/i;
+var PACKED = /(vidhigh|vidhide|ryderjet|callistanise|filelions|streamwish|swdyu|wishembed|strwish|playerwish|dhcplay|hlswish|mivalyo|dinisglows|vidhidepro|vidhidevip|cdnwish|hglink|morencius|esprinahy|lulustream|luluvdo|lulu\.st|supervideo|streamhg|davioad|dumbalag)/i;
 var HOSTS = [
   { re: /videoapp\.zip/i, name: "Vimeos", fn: videoapp },
   { re: /vimeos\.net/i, name: "Vimeos", fn: vimeos },
@@ -1062,6 +1112,7 @@ var domains_default = {
     },
     cb01: {
       domains: [
+        "https://cb01one.website",
         "https://cb01one.site",
         "https://cb01official.uno"
       ],
@@ -1172,11 +1223,11 @@ async function siteBase(id) {
 var LANG = { LAT: "es-lat", ESP: "es-cast", CAST: "es-cast", SUB: "es-sub" };
 function decrypt(b64, keyHex) {
   try {
-    const raw = import_crypto_js.default.enc.Base64.parse(b64);
-    const iv = import_crypto_js.default.lib.WordArray.create(raw.words.slice(0, 4), 16);
-    const ct = import_crypto_js.default.lib.WordArray.create(raw.words.slice(4), raw.sigBytes - 16);
-    const out = import_crypto_js.default.AES.decrypt({ ciphertext: ct }, import_crypto_js.default.enc.Hex.parse(keyHex), { iv, mode: import_crypto_js.default.mode.CBC, padding: import_crypto_js.default.pad.Pkcs7 });
-    return out.toString(import_crypto_js.default.enc.Utf8).replace(/`/g, "").trim();
+    const raw = import_crypto_js2.default.enc.Base64.parse(b64);
+    const iv = import_crypto_js2.default.lib.WordArray.create(raw.words.slice(0, 4), 16);
+    const ct = import_crypto_js2.default.lib.WordArray.create(raw.words.slice(4), raw.sigBytes - 16);
+    const out = import_crypto_js2.default.AES.decrypt({ ciphertext: ct }, import_crypto_js2.default.enc.Hex.parse(keyHex), { iv, mode: import_crypto_js2.default.mode.CBC, padding: import_crypto_js2.default.pad.Pkcs7 });
+    return out.toString(import_crypto_js2.default.enc.Utf8).replace(/`/g, "").trim();
   } catch (_) {
     return "";
   }
@@ -1196,7 +1247,7 @@ async function run(ctx) {
   }
   const challenge = (html.match(/LINK_CHALLENGE\s*=\s*'([^']+)'/) || [])[1] || "";
   const salt = (html.match(/LINK_SALT\s*=\s*'([^']+)'/) || [])[1] || "";
-  const key = import_crypto_js.default.SHA256(challenge + salt).toString(import_crypto_js.default.enc.Hex);
+  const key = import_crypto_js2.default.SHA256(challenge + salt).toString(import_crypto_js2.default.enc.Hex);
   const items = JSON.parse(data[1]);
   const jobs = [];
   for (const it of items) {

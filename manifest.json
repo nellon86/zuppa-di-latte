@@ -1,6 +1,6 @@
 {
   "name": "Zuppa di latte (ES · IT)",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Películas, series y anime en español (castellano, latino, VOSE) e italiano (ITA, SUB ITA), con la bandera del idioma en cada enlace.",
   "author": "nellon86",
   "scrapers": [
@@ -8,7 +8,7 @@
       "id": "videoapp",
       "name": "🇲🇽 Cuevana · CineCalidad · Fanpelis",
       "description": "Películas y series en latino (reproductor de Cuevana, CineCalidad y Fanpelis).",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "author": "nellon86",
       "supportedTypes": [
         "movie",
@@ -31,7 +31,7 @@
       "id": "embed69",
       "name": "🇪🇸🇲🇽 FlixLatam · SoloLatino",
       "description": "Películas y series en castellano, latino y subtitulado (reproductor embed69).",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "author": "nellon86",
       "supportedTypes": [
         "movie",
@@ -54,7 +54,7 @@
       "id": "cinehax",
       "name": "🇪🇸🇲🇽 CineHax",
       "description": "Películas y series en castellano, latino y subtitulado (servidores MovieMaster).",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "author": "nellon86",
       "supportedTypes": [
         "movie",
@@ -77,7 +77,7 @@
       "id": "poseidonhd2",
       "name": "🇪🇸🇲🇽 PoseidonHD2",
       "description": "Películas y series en latino, castellano y subtitulado.",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "author": "nellon86",
       "supportedTypes": [
         "movie",
@@ -100,7 +100,7 @@
       "id": "seriesflix",
       "name": "🇪🇸🇲🇽 SeriesFlix",
       "description": "Series en castellano, latino y subtitulado.",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "author": "nellon86",
       "supportedTypes": [
         "tv"
@@ -121,7 +121,7 @@
       "id": "pelisflixhd",
       "name": "🇪🇸🇲🇽 PelisflixHD",
       "description": "Películas y series en castellano, latino y subtitulado.",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "author": "nellon86",
       "supportedTypes": [
         "movie",
@@ -144,7 +144,7 @@
       "id": "seriesturcas",
       "name": "💬🇪🇸 SeriesTurcas",
       "description": "Series turcas subtituladas al español.",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "author": "nellon86",
       "supportedTypes": [
         "tv"
@@ -165,7 +165,7 @@
       "id": "cine24h",
       "name": "🇪🇸🇲🇽 Cine24h",
       "description": "Películas y series en latino, castellano y subtitulado.",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "author": "nellon86",
       "supportedTypes": [
         "movie",
@@ -188,7 +188,7 @@
       "id": "streamingcommunity",
       "name": "🇮🇹 StreamingCommunity",
       "description": "Film e serie TV in italiano (ITA e SUB ITA).",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "author": "nellon86",
       "supportedTypes": [
         "movie",
@@ -211,7 +211,7 @@
       "id": "cb01",
       "name": "🇮🇹 CB01",
       "description": "Film e serie TV in italiano (ITA e SUB ITA) dai link MixDrop.",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "author": "nellon86",
       "supportedTypes": [
         "movie",
@@ -234,7 +234,7 @@
       "id": "animeunity",
       "name": "🇮🇹 AnimeUnity",
       "description": "Anime in italiano: doppiaggio ITA e SUB ITA.",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "author": "nellon86",
       "supportedTypes": [
         "movie",
@@ -257,7 +257,7 @@
       "id": "animesaturn",
       "name": "🇮🇹 AnimeSaturn",
       "description": "Anime in italiano: SUB ITA e doppiaggio ITA.",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "author": "nellon86",
       "supportedTypes": [
         "movie",
@@ -280,7 +280,7 @@
       "id": "animeworld",
       "name": "🇮🇹 AnimeWorld",
       "description": "Anime in italiano: SUB ITA e doppiaggio ITA.",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "author": "nellon86",
       "supportedTypes": [
         "movie",
