@@ -526,6 +526,13 @@ function where(ctx) {
   }
   return `T${ctx.season}E${ctx.episode}`;
 }
+var bucket = [];
+function resetCollected() {
+  bucket = [];
+}
+function collected() {
+  return bucket.slice();
+}
 function makeStream(ctx, opts) {
   const L = LANGS[opts.lang] || { flag: "\u{1F3F3}\uFE0F", label: String(opts.lang || "?").toUpperCase(), code: opts.lang };
   const quality = normalizeQuality(opts.quality);
@@ -547,6 +554,7 @@ function makeStream(ctx, opts) {
     headers: Object.assign({ "User-Agent": UA }, opts.headers || {}),
     provider: opts.providerId
   };
+  bucket.push(out);
   if (opts.subtitles && opts.subtitles.length) {
     out.subtitles = opts.subtitles.filter((s) => s && s.url).map((s) => ({ url: s.url, language: s.language || s.lang || "Unknown", name: s.name || s.label || s.language || "Sub" }));
   }
@@ -569,57 +577,9 @@ function dedupe(list) {
     return true;
   });
 }
-async function pickBestVariant(stream, fetchText) {
-  if (!stream || stream.type !== "m3u8") return stream;
-  if (/_n\/master\.m3u8|_,n,\.urlset/.test(stream.url)) return stream;
-  let text;
-  try {
-    text = await fetchText(stream.url, stream.headers);
-  } catch (_) {
-    return stream;
-  }
-  if (!text || !/#EXT-X-STREAM-INF/i.test(text)) return stream;
-  if (/#EXT-X-MEDIA:[^\n]*TYPE=(AUDIO|SUBTITLES)[^\n]*URI=/i.test(text)) return stream;
-  const lines = text.split(/\r?\n/);
-  let best = null;
-  for (let i = 0; i < lines.length; i++) {
-    if (!/^#EXT-X-STREAM-INF/i.test(lines[i])) continue;
-    let uri = "";
-    for (let j = i + 1; j < lines.length; j++) {
-      const l = lines[j].trim();
-      if (l && !l.startsWith("#")) {
-        uri = l;
-        break;
-      }
-    }
-    if (!uri) continue;
-    const h = Number((lines[i].match(/RESOLUTION=\d+x(\d+)/i) || [])[1] || 0);
-    const bw = Number((lines[i].match(/[^-]BANDWIDTH=(\d+)/i) || [])[1] || 0);
-    if (!best || h > best.h || h === best.h && bw > best.bw) best = { h, bw, uri };
-  }
-  if (!best) return stream;
-  const url = resolveUrl(stream.url, best.uri);
-  const quality = best.h ? normalizeQuality(`${best.h}p`) : stream.quality;
-  const title = stream.title && stream.quality ? stream.title.replace(` \xB7 ${stream.quality} \xB7 `, ` \xB7 ${quality} \xB7 `) : stream.title;
-  return Object.assign({}, stream, { url, quality, title });
-}
-function resolveUrl(base, uri) {
-  if (/^https?:\/\//i.test(uri)) return uri;
-  if (uri.startsWith("//")) return base.split(":")[0] + ":" + uri;
-  const origin2 = (base.match(/^https?:\/\/[^/]+/i) || [""])[0];
-  if (uri.startsWith("/")) return origin2 + uri;
-  const dir = base.split("?")[0].replace(/[^/]*$/, "");
-  const parts = (dir.slice(origin2.length) + uri).split("/");
-  const out = [];
-  for (const p of parts) {
-    if (p === "..") out.pop();
-    else if (p !== ".") out.push(p);
-  }
-  return origin2 + out.join("/").replace(/^\/?/, "/");
-}
 
 // src/core/provider.js
-function defineProvider({ id, run: run2, timeout = 25e3, titles = true, kind = "anime", diag }) {
+function defineProvider({ id, run: run2, timeout = 15e3, titles = true, kind = "anime", diag }) {
   const diagCase = diag || (kind === "tmdb" ? ["27205", "movie"] : ["303272", "tv", 1, 7]);
   async function diagnose() {
     startCapture();
@@ -651,7 +611,8 @@ function defineProvider({ id, run: run2, timeout = 25e3, titles = true, kind = "
   }
   async function getStreamsReal(tmdbId, mediaType, season, episode) {
     setLogPrefix(`[${id}]`);
-    startBudget(25e3);
+    startBudget(15e3);
+    resetCollected();
     const t0 = Date.now();
     try {
       log("pedido", tmdbId, mediaType, season, episode);
@@ -666,9 +627,14 @@ function defineProvider({ id, run: run2, timeout = 25e3, titles = true, kind = "
         return [];
       }
       log(`mapeo ${kind === "tmdb" ? ctx.tmdbId + " " + ctx.display : ctx.anilistId + "/" + ctx.malId + " ep " + ctx.episode} (${tMap} ms, ${requestsSoFar()} peticiones)`);
-      const streams = await withTimeout(Promise.resolve(run2(ctx)), timeout, "scraper");
-      const list = (streams || []).filter(Boolean);
-      const best = HAS_TIMERS ? await Promise.all(list.map((st) => pickBestVariant(st, (u, h) => getText(u, { headers: h, timeout: 4e3 })).catch(() => st))) : list;
+      let streams;
+      try {
+        streams = await withTimeout(Promise.resolve(run2(ctx)), timeout, "scraper");
+      } catch (e) {
+        streams = collected();
+        log(`tiempo agotado: ${streams.length} fuentes parciales`);
+      }
+      const best = (streams || []).filter(Boolean);
       const out = dedupe(best);
       log(`fuentes ${out.length} en ${Date.now() - t0} ms (scraper ${Date.now() - t0 - tMap} ms)`);
       return out;
@@ -834,33 +800,43 @@ var domains_default = {
 };
 
 // src/core/domains.js
-var cache = {};
+var chosen = {};
+function domainsOf(id) {
+  const site = domains_default.sites[id];
+  if (!site) throw new Error("sitio sin dominios: " + id);
+  return site.domains;
+}
+function primaryDomain(id) {
+  return chosen[id] || domainsOf(id)[0];
+}
 function blocked(status, text) {
   return (status === 403 || status === 503) && /Just a moment|cf-chl|DDoS-Guard|Attention Required/i.test(text.slice(0, 3e3));
 }
-async function siteBase(id) {
-  if (cache[id]) return cache[id];
-  const site = domains_default.sites[id];
-  if (site.domains.length === 1) {
-    cache[id] = { base: site.domains[0], html: "" };
-    return cache[id];
-  }
-  for (const d of site.domains) {
+async function siteFetch(id, path, opts = {}) {
+  const list = domainsOf(id);
+  const first = primaryDomain(id);
+  const order = [first].concat(list.filter((d) => d !== first));
+  for (const d of order) {
     try {
-      const res = await request(d + (site.path || "/"), { headers: site.headers || {}, timeout: 6e3 });
-      const html = await res.text();
-      if (res.ok && !blocked(res.status, html)) {
-        cache[id] = { base: origin(res.url || d) || d, html };
-        if (d !== site.domains[0]) log("dominio alternativo", cache[id].base);
-        return cache[id];
+      const res = await request(d + path, opts);
+      const text = await res.text();
+      if (res.status >= 500 || blocked(res.status, text)) {
+        log("dominio no responde", d, res.status);
+        continue;
       }
-      log("dominio no responde", d, res.status);
+      const base = origin(res.url || d) || d;
+      if (d !== list[0] && !chosen[id]) log("dominio alternativo", base);
+      chosen[id] = base;
+      return { base, status: res.status, ok: res.ok, text, url: res.url || d + path };
     } catch (e) {
       log("dominio falla", d, e && e.message);
     }
   }
-  cache[id] = { base: site.domains[0], html: "" };
-  return cache[id];
+  return null;
+}
+async function siteText(id, path, opts) {
+  const r = await siteFetch(id, path, opts);
+  return r && r.ok ? r.text : "";
 }
 
 // src/core/extractors.js
@@ -1250,7 +1226,7 @@ async function extract(rawUrl, referer) {
 }
 
 // src/core/site.js
-async function resolveServers(ctx, list, { source, providerId, referer, perLang = 3 }) {
+async function resolveServers(ctx, list, { source, providerId, referer, perLang = 2 }) {
   const seen = /* @__PURE__ */ new Set();
   const count = {};
   const picked0 = list.filter((s) => s && s.url && isSupported(s.url)).sort((a, b) => hostRank(a.url) - hostRank(b.url)).filter((s) => {
@@ -1275,28 +1251,45 @@ async function resolveServers(ctx, list, { source, providerId, referer, perLang 
     }) : null
   ).filter(Boolean);
 }
+async function findFirst(qs, search, check, { maxCandidates = 6 } = {}) {
+  const lists = await Promise.all(qs.map((q) => Promise.resolve(search(q)).catch(() => [])));
+  const seen = /* @__PURE__ */ new Set();
+  const cands = [];
+  for (const list of lists) {
+    for (const c of list || []) {
+      const key = c.href || c.id || JSON.stringify(c);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      cands.push(c);
+    }
+  }
+  const checked = await Promise.all(cands.slice(0, maxCandidates).map((c) => Promise.resolve(check(c)).catch(() => null)));
+  return checked.find(Boolean) || null;
+}
 
 // src/providers/seriesturcas.js
-async function siteBase2() {
-  return (await siteBase("seriesturcas")).base;
+async function siteBase() {
+  return primaryDomain("seriesturcas");
 }
 function matches(title, ctx) {
   const parts = [title].concat((title.match(/^(.*?)\s*\((.*)\)\s*$/) || []).slice(1));
   return parts.some((p) => p && titleMatches(p, ctx));
 }
 async function findSeries(ctx) {
-  const B = await siteBase2();
-  for (const q of queries(ctx, ["original", "es", "en"])) {
-    const html = await getText(`${B}/?s=${encodeURIComponent(q)}`).catch(() => "");
-    const cands = allMatches(html, /<a class="title"[^>]*href="([^"]+)"[^>]*>([^<]+)<\/a>/).map((m) => ({ href: absolute(B, m[1]), title: decodeHtml(m[2]) })).filter((c) => matches(c.title, ctx));
-    for (const c of cands.slice(0, 3)) {
-      const page = await getText(c.href).catch(() => "");
+  return findFirst(
+    queries(ctx, ["original", "es", "en"]),
+    async (q) => {
+      const html = await siteText("seriesturcas", `/?s=${encodeURIComponent(q)}`);
+      const B = primaryDomain("seriesturcas");
+      return allMatches(html, /<a class="title"[^>]*href="([^"]+)"[^>]*>([^<]+)<\/a>/).map((m) => ({ href: absolute(B, m[1]), title: decodeHtml(m[2]) })).filter((c) => matches(c.title, ctx)).slice(0, 3);
+    },
+    async (c) => {
+      const page = await getText(c.href);
       const info = page.slice(Math.max(0, page.indexOf("watch-extra")));
       const year = (info.match(/href="[^"]*\/ano\/(\d{4})/) || [])[1];
-      if (yearMatches(year, ctx)) return { url: c.href, html: page };
+      return yearMatches(year, ctx) ? { url: c.href, html: page } : null;
     }
-  }
-  return null;
+  );
 }
 async function run(ctx) {
   if (ctx.isMovie) return [];
@@ -1305,7 +1298,7 @@ async function run(ctx) {
     log("no encontrada");
     return [];
   }
-  const B = await siteBase2();
+  const B = await siteBase();
   const n = absoluteEpisode(ctx);
   const ep = allMatches(show.html, /<a[^>]+class="[^"]*episod[^"]*"[^>]+href="([^"]+)"|<a[^>]+href="([^"]+)"[^>]+class="[^"]*episod[^"]*"/).map((m) => absolute(B, m[1] || m[2])).find((u) => new RegExp(`capitulo-${n}/?$`).test(u));
   if (!ep) {
@@ -1314,6 +1307,6 @@ async function run(ctx) {
   }
   const html = await getText(ep);
   const list = allMatches(html, /class="dl-contenti"[\s\S]*?<a href="([^"]+)"/).map((m) => ({ lang: "es-sub", url: decodeHtml(m[1]) }));
-  return resolveServers(ctx, list, { source: "SeriesTurcas", providerId: "seriesturcas", referer: B + "/", perLang: 3 });
+  return resolveServers(ctx, list, { source: "SeriesTurcas", providerId: "seriesturcas", referer: B + "/", perLang: 2 });
 }
 var getStreams = defineProvider({ id: "seriesturcas", kind: "tmdb", run, diag: ["119267", "tv", 1, 2] });

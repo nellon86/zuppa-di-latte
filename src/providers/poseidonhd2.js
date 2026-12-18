@@ -4,7 +4,7 @@
 // separados por idioma (latino, spanish, english).
 
 import { defineProvider } from "../core/provider.js";
-import { siteBase, primaryDomain } from "../core/domains.js";
+import { siteBase, primaryDomain, siteText } from "../core/domains.js";
 import { getText, log, decodeHtml, settle } from "../core/http.js";
 import { queries } from "../core/tmdb.js";
 import { resolveServers } from "../core/site.js";
@@ -26,8 +26,10 @@ function nextData(html) {
 async function findPath(ctx) {
   const kind = ctx.isMovie ? "pelicula" : "serie";
   const re = new RegExp(`href="(/${kind}/${ctx.tmdbId}/[^"]+)"`);
-  for (const q of queries(ctx, ["es", "original", "en"])) {
-    const html = await getText(`${BASE}/search?q=${encodeURIComponent(q)}`, { headers: HEADERS }).catch(() => "");
+  const pages = await Promise.all(
+    queries(ctx, ["es", "original", "en"]).map((q) => siteText("poseidonhd2", `/search?q=${encodeURIComponent(q)}`, { headers: HEADERS }))
+  );
+  for (const html of pages) {
     const m = html.match(re);
     if (m) return decodeHtml(m[1]);
   }
@@ -58,7 +60,7 @@ async function run(ctx) {
   for (const key of Object.keys(videos)) {
     const lang = LANG[key];
     if (!lang || !Array.isArray(videos[key])) continue;
-    for (const v of videos[key].slice(0, 4)) if (v && v.result) jobs.push({ lang, player: v.result });
+    for (const v of videos[key].slice(0, 2)) if (v && v.result) jobs.push({ lang, player: v.result });
   }
   const urls = await settle(jobs.map((j) => (/player\.php|poseidon/i.test(j.player) ? unwrap(j.player) : j.player)));
   const list = jobs.map((j, i) => ({ lang: j.lang, url: urls[i] })).filter((x) => x.url);

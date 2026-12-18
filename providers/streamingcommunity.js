@@ -115,6 +115,9 @@ function origin(url) {
   const m = String(url).match(/^(https?:\/\/[^/]+)/i);
   return m ? m[1] : "";
 }
+function decodeHtml(s) {
+  return String(s || "").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&#x27;/g, "'").replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)));
+}
 
 // src/core/mapping.js
 var TMDB = "https://api.themoviedb.org/3";
@@ -479,6 +482,13 @@ function where(ctx) {
   }
   return `T${ctx.season}E${ctx.episode}`;
 }
+var bucket = [];
+function resetCollected() {
+  bucket = [];
+}
+function collected() {
+  return bucket.slice();
+}
 function makeStream(ctx, opts) {
   const L = LANGS[opts.lang] || { flag: "\u{1F3F3}\uFE0F", label: String(opts.lang || "?").toUpperCase(), code: opts.lang };
   const quality = normalizeQuality(opts.quality);
@@ -500,6 +510,7 @@ function makeStream(ctx, opts) {
     headers: Object.assign({ "User-Agent": UA }, opts.headers || {}),
     provider: opts.providerId
   };
+  bucket.push(out);
   if (opts.subtitles && opts.subtitles.length) {
     out.subtitles = opts.subtitles.filter((s) => s && s.url).map((s) => ({ url: s.url, language: s.language || s.lang || "Unknown", name: s.name || s.label || s.language || "Sub" }));
   }
@@ -522,57 +533,9 @@ function dedupe(list) {
     return true;
   });
 }
-async function pickBestVariant(stream, fetchText) {
-  if (!stream || stream.type !== "m3u8") return stream;
-  if (/_n\/master\.m3u8|_,n,\.urlset/.test(stream.url)) return stream;
-  let text;
-  try {
-    text = await fetchText(stream.url, stream.headers);
-  } catch (_) {
-    return stream;
-  }
-  if (!text || !/#EXT-X-STREAM-INF/i.test(text)) return stream;
-  if (/#EXT-X-MEDIA:[^\n]*TYPE=(AUDIO|SUBTITLES)[^\n]*URI=/i.test(text)) return stream;
-  const lines = text.split(/\r?\n/);
-  let best = null;
-  for (let i = 0; i < lines.length; i++) {
-    if (!/^#EXT-X-STREAM-INF/i.test(lines[i])) continue;
-    let uri = "";
-    for (let j = i + 1; j < lines.length; j++) {
-      const l = lines[j].trim();
-      if (l && !l.startsWith("#")) {
-        uri = l;
-        break;
-      }
-    }
-    if (!uri) continue;
-    const h = Number((lines[i].match(/RESOLUTION=\d+x(\d+)/i) || [])[1] || 0);
-    const bw = Number((lines[i].match(/[^-]BANDWIDTH=(\d+)/i) || [])[1] || 0);
-    if (!best || h > best.h || h === best.h && bw > best.bw) best = { h, bw, uri };
-  }
-  if (!best) return stream;
-  const url = resolveUrl(stream.url, best.uri);
-  const quality = best.h ? normalizeQuality(`${best.h}p`) : stream.quality;
-  const title = stream.title && stream.quality ? stream.title.replace(` \xB7 ${stream.quality} \xB7 `, ` \xB7 ${quality} \xB7 `) : stream.title;
-  return Object.assign({}, stream, { url, quality, title });
-}
-function resolveUrl(base, uri) {
-  if (/^https?:\/\//i.test(uri)) return uri;
-  if (uri.startsWith("//")) return base.split(":")[0] + ":" + uri;
-  const origin2 = (base.match(/^https?:\/\/[^/]+/i) || [""])[0];
-  if (uri.startsWith("/")) return origin2 + uri;
-  const dir = base.split("?")[0].replace(/[^/]*$/, "");
-  const parts = (dir.slice(origin2.length) + uri).split("/");
-  const out = [];
-  for (const p of parts) {
-    if (p === "..") out.pop();
-    else if (p !== ".") out.push(p);
-  }
-  return origin2 + out.join("/").replace(/^\/?/, "/");
-}
 
 // src/core/provider.js
-function defineProvider({ id, run: run2, timeout = 25e3, titles = true, kind = "anime", diag }) {
+function defineProvider({ id, run: run2, timeout = 15e3, titles = true, kind = "anime", diag }) {
   const diagCase = diag || (kind === "tmdb" ? ["27205", "movie"] : ["303272", "tv", 1, 7]);
   async function diagnose() {
     startCapture();
@@ -604,7 +567,8 @@ function defineProvider({ id, run: run2, timeout = 25e3, titles = true, kind = "
   }
   async function getStreamsReal(tmdbId, mediaType, season, episode) {
     setLogPrefix(`[${id}]`);
-    startBudget(25e3);
+    startBudget(15e3);
+    resetCollected();
     const t0 = Date.now();
     try {
       log("pedido", tmdbId, mediaType, season, episode);
@@ -619,9 +583,14 @@ function defineProvider({ id, run: run2, timeout = 25e3, titles = true, kind = "
         return [];
       }
       log(`mapeo ${kind === "tmdb" ? ctx.tmdbId + " " + ctx.display : ctx.anilistId + "/" + ctx.malId + " ep " + ctx.episode} (${tMap} ms, ${requestsSoFar()} peticiones)`);
-      const streams = await withTimeout(Promise.resolve(run2(ctx)), timeout, "scraper");
-      const list = (streams || []).filter(Boolean);
-      const best = HAS_TIMERS ? await Promise.all(list.map((st) => pickBestVariant(st, (u, h) => getText(u, { headers: h, timeout: 4e3 })).catch(() => st))) : list;
+      let streams;
+      try {
+        streams = await withTimeout(Promise.resolve(run2(ctx)), timeout, "scraper");
+      } catch (e) {
+        streams = collected();
+        log(`tiempo agotado: ${streams.length} fuentes parciales`);
+      }
+      const best = (streams || []).filter(Boolean);
       const out = dedupe(best);
       log(`fuentes ${out.length} en ${Date.now() - t0} ms (scraper ${Date.now() - t0 - tMap} ms)`);
       return out;
@@ -787,33 +756,43 @@ var domains_default = {
 };
 
 // src/core/domains.js
-var cache = {};
+var chosen = {};
+function domainsOf(id) {
+  const site = domains_default.sites[id];
+  if (!site) throw new Error("sitio sin dominios: " + id);
+  return site.domains;
+}
+function primaryDomain(id) {
+  return chosen[id] || domainsOf(id)[0];
+}
 function blocked(status, text) {
   return (status === 403 || status === 503) && /Just a moment|cf-chl|DDoS-Guard|Attention Required/i.test(text.slice(0, 3e3));
 }
-async function siteBase(id) {
-  if (cache[id]) return cache[id];
-  const site2 = domains_default.sites[id];
-  if (site2.domains.length === 1) {
-    cache[id] = { base: site2.domains[0], html: "" };
-    return cache[id];
-  }
-  for (const d of site2.domains) {
+async function siteFetch(id, path, opts = {}) {
+  const list = domainsOf(id);
+  const first = primaryDomain(id);
+  const order = [first].concat(list.filter((d) => d !== first));
+  for (const d of order) {
     try {
-      const res = await request(d + (site2.path || "/"), { headers: site2.headers || {}, timeout: 6e3 });
-      const html = await res.text();
-      if (res.ok && !blocked(res.status, html)) {
-        cache[id] = { base: origin(res.url || d) || d, html };
-        if (d !== site2.domains[0]) log("dominio alternativo", cache[id].base);
-        return cache[id];
+      const res = await request(d + path, opts);
+      const text = await res.text();
+      if (res.status >= 500 || blocked(res.status, text)) {
+        log("dominio no responde", d, res.status);
+        continue;
       }
-      log("dominio no responde", d, res.status);
+      const base = origin(res.url || d) || d;
+      if (d !== list[0] && !chosen[id]) log("dominio alternativo", base);
+      chosen[id] = base;
+      return { base, status: res.status, ok: res.ok, text, url: res.url || d + path };
     } catch (e) {
       log("dominio falla", d, e && e.message);
     }
   }
-  cache[id] = { base: site2.domains[0], html: "" };
-  return cache[id];
+  return null;
+}
+async function siteText(id, path, opts) {
+  const r = await siteFetch(id, path, opts);
+  return r && r.ok ? r.text : "";
 }
 
 // src/core/extractors.js
@@ -834,39 +813,49 @@ async function vixcloud(url, referer) {
   return { url: playlist, headers: { Referer: origin(url) + "/" }, quality: fhd ? "1080p" : "720p", format: "m3u8" };
 }
 
-// src/providers/streamingcommunity.js
-var version = null;
-async function site() {
-  const r = await siteBase("streamingcommunity");
-  if (version) return { base: r.base, version };
-  const html = r.html || await getText(`${r.base}/it`, { timeout: 8e3 }).catch(() => "");
-  const page = html.match(/data-page="([^"]+)"/);
-  try {
-    version = JSON.parse(page[1].replace(/&quot;/g, '"').replace(/&amp;/g, "&")).version;
-  } catch (_) {
-    version = (html.match(/&quot;version&quot;:&quot;([^&]+)&quot;/) || [])[1] || "";
-  }
-  return { base: r.base, version };
-}
-function inertia(v) {
-  return { "X-Inertia": "true", "X-Inertia-Version": v, Accept: "application/json, text/plain, */*", "X-Requested-With": "XMLHttpRequest" };
-}
-async function findTitle(ctx) {
-  const { base: B, version: v } = await site();
-  const type = ctx.isMovie ? "movie" : "tv";
+// src/core/site.js
+async function findFirst(qs, search, check, { maxCandidates = 6 } = {}) {
+  const lists = await Promise.all(qs.map((q) => Promise.resolve(search(q)).catch(() => [])));
   const seen = /* @__PURE__ */ new Set();
-  for (const q of queries(ctx, ["it", "original", "en"])) {
-    const res = await getJson(`${B}/it/search?q=${encodeURIComponent(q)}`, { headers: inertia(v) }).catch(() => null);
-    const list = res && (res.data || res.props && res.props.titles) || [];
-    const cands = list.filter((t) => t.type === type && !seen.has(t.id)).slice(0, 4);
-    for (const t of cands) {
-      seen.add(t.id);
-      const detail = await getJson(`${B}/it/titles/${t.id}-${t.slug}`, { headers: inertia(v) }).catch(() => null);
-      const title = detail && detail.props && detail.props.title;
-      if (title && Number(title.tmdb_id) === ctx.tmdbId) return { title, slug: t.slug, sub: !!(t.sub_ita || title.sub_ita) };
+  const cands = [];
+  for (const list of lists) {
+    for (const c of list || []) {
+      const key = c.href || c.id || JSON.stringify(c);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      cands.push(c);
     }
   }
-  return null;
+  const checked = await Promise.all(cands.slice(0, maxCandidates).map((c) => Promise.resolve(check(c)).catch(() => null)));
+  return checked.find(Boolean) || null;
+}
+
+// src/providers/streamingcommunity.js
+async function dataPage(path) {
+  const html = await siteText("streamingcommunity", path, { headers: { Referer: `${primaryDomain("streamingcommunity")}/` } });
+  const m = html.match(/data-page="([^"]+)"/);
+  if (!m) return null;
+  try {
+    return JSON.parse(decodeHtml(m[1])).props || null;
+  } catch (_) {
+    return null;
+  }
+}
+async function findTitle(ctx) {
+  const type = ctx.isMovie ? "movie" : "tv";
+  return findFirst(
+    queries(ctx, ["it", "original", "en"]),
+    async (q) => {
+      const props = await dataPage(`/it/search?q=${encodeURIComponent(q)}`);
+      return (props && props.titles || []).filter((t) => t.type === type).slice(0, 4).map((t) => Object.assign({ href: `/it/titles/${t.id}-${t.slug}` }, t));
+    },
+    async (t) => {
+      const props = await dataPage(t.href);
+      const title = props && props.title;
+      return title && Number(title.tmdb_id) === ctx.tmdbId ? { title, slug: t.slug, sub: !!(t.sub_ita || title.sub_ita) } : null;
+    },
+    { maxCandidates: 8 }
+  );
 }
 async function run(ctx) {
   const hit = await findTitle(ctx);
@@ -874,12 +863,12 @@ async function run(ctx) {
     log("no encontrada");
     return [];
   }
-  const { base: B, version: v } = await site();
+  const B = primaryDomain("streamingcommunity");
   const id = hit.title.id;
   let iframePage = `${B}/it/iframe/${id}?language=it`;
   if (!ctx.isMovie) {
-    const season = await getJson(`${B}/it/titles/${id}-${hit.slug}/season-${ctx.season}`, { headers: inertia(v) });
-    const eps = season && season.props && season.props.loadedSeason && season.props.loadedSeason.episodes || [];
+    const season = await dataPage(`/it/titles/${id}-${hit.slug}/season-${ctx.season}`);
+    const eps = season && season.loadedSeason && season.loadedSeason.episodes || [];
     const ep = eps.find((e) => Number(e.number) === ctx.episode);
     if (!ep) {
       log("episodio no encontrado", ctx.season, ctx.episode);

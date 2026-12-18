@@ -3,30 +3,33 @@
 // LATINO, SUBTITULADO) y codificados en base64.
 
 import { defineProvider } from "../core/provider.js";
-import { siteBase as resolveSite } from "../core/domains.js";
+import { primaryDomain, siteText } from "../core/domains.js";
 import { getText, request, log, decodeHtml, absolute, allMatches, origin } from "../core/http.js";
 import { queries, titleMatches, yearMatches } from "../core/tmdb.js";
-import { resolveServers, spanishLang } from "../core/site.js";
+import { resolveServers, spanishLang, findFirst } from "../core/site.js";
 
-// Dominio: el primero de domains.json que responde.
+// Dominio: el de domains.json en uso (cambia solo si el principal falla).
 async function siteBase() {
-  return (await resolveSite("seriesflix")).base;
+  return primaryDomain("seriesflix");
 }
 
 async function findSeries(ctx) {
-  const B = await siteBase();
-  for (const q of queries(ctx, ["es", "original", "en"])) {
-    const html = await getText(`${B}/?s=${encodeURIComponent(q)}`).catch(() => "");
-    const cands = allMatches(html, /<article class="TPost B">\s*<a href="([^"]+)"[\s\S]*?<h2 class="Title">([^<]+)<\/h2>/)
-      .map((m) => ({ href: absolute(B, m[1]), title: decodeHtml(m[2]) }))
-      .filter((c) => /\/serie\//.test(c.href) && titleMatches(c.title, ctx));
-    for (const c of cands.slice(0, 3)) {
-      const page = await getText(c.href).catch(() => "");
+  return findFirst(
+    queries(ctx, ["es", "original", "en"]),
+    async (q) => {
+      const html = await siteText("seriesflix", `/?s=${encodeURIComponent(q)}`);
+      const B = primaryDomain("seriesflix");
+      return allMatches(html, /<article class="TPost B">\s*<a href="([^"]+)"[\s\S]*?<h2 class="Title">([^<]+)<\/h2>/)
+        .map((m) => ({ href: absolute(B, m[1]), title: decodeHtml(m[2]) }))
+        .filter((c) => /\/serie\//.test(c.href) && titleMatches(c.title, ctx))
+        .slice(0, 3);
+    },
+    async (c) => {
+      const page = await getText(c.href);
       const year = (page.match(/<span class="Date">(\d{4})<\/span>/) || [])[1];
-      if (yearMatches(year, ctx)) return { url: c.href, html: page };
+      return yearMatches(year, ctx) ? { url: c.href, html: page } : null;
     }
-  }
-  return null;
+  );
 }
 
 async function run(ctx) {

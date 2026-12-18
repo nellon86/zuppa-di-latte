@@ -3,48 +3,41 @@
 // marcados "sub_ita" son versión original con subtítulos en italiano.
 
 import { defineProvider } from "../core/provider.js";
-import { siteBase as resolveSite } from "../core/domains.js";
-import { getText, getJson, log } from "../core/http.js";
+import { primaryDomain, siteText } from "../core/domains.js";
+import { getText, log, decodeHtml } from "../core/http.js";
 import { queries } from "../core/tmdb.js";
 import { vixcloud } from "../core/extractors.js";
 import { makeStream } from "../core/streams.js";
+import { findFirst } from "../core/site.js";
 
-let version = null;
-
-// Dominio (domains.json) y versión de Inertia, que se lee de la portada.
-async function site() {
-  const r = await resolveSite("streamingcommunity");
-  if (version) return { base: r.base, version };
-  const html = r.html || (await getText(`${r.base}/it`, { timeout: 8000 }).catch(() => ""));
-  const page = html.match(/data-page="([^"]+)"/);
+// Las páginas llevan sus datos en data-page (Inertia): se leen del HTML, sin
+// pedir antes la versión de la web.
+async function dataPage(path) {
+  const html = await siteText("streamingcommunity", path, { headers: { Referer: `${primaryDomain("streamingcommunity")}/` } });
+  const m = html.match(/data-page="([^"]+)"/);
+  if (!m) return null;
   try {
-    version = JSON.parse(page[1].replace(/&quot;/g, '"').replace(/&amp;/g, "&")).version;
+    return JSON.parse(decodeHtml(m[1])).props || null;
   } catch (_) {
-    version = (html.match(/&quot;version&quot;:&quot;([^&]+)&quot;/) || [])[1] || "";
+    return null;
   }
-  return { base: r.base, version };
-}
-
-function inertia(v) {
-  return { "X-Inertia": "true", "X-Inertia-Version": v, Accept: "application/json, text/plain, */*", "X-Requested-With": "XMLHttpRequest" };
 }
 
 async function findTitle(ctx) {
-  const { base: B, version: v } = await site();
   const type = ctx.isMovie ? "movie" : "tv";
-  const seen = new Set();
-  for (const q of queries(ctx, ["it", "original", "en"])) {
-    const res = await getJson(`${B}/it/search?q=${encodeURIComponent(q)}`, { headers: inertia(v) }).catch(() => null);
-    const list = (res && (res.data || (res.props && res.props.titles))) || [];
-    const cands = list.filter((t) => t.type === type && !seen.has(t.id)).slice(0, 4);
-    for (const t of cands) {
-      seen.add(t.id);
-      const detail = await getJson(`${B}/it/titles/${t.id}-${t.slug}`, { headers: inertia(v) }).catch(() => null);
-      const title = detail && detail.props && detail.props.title;
-      if (title && Number(title.tmdb_id) === ctx.tmdbId) return { title, slug: t.slug, sub: !!(t.sub_ita || title.sub_ita) };
-    }
-  }
-  return null;
+  return findFirst(
+    queries(ctx, ["it", "original", "en"]),
+    async (q) => {
+      const props = await dataPage(`/it/search?q=${encodeURIComponent(q)}`);
+      return ((props && props.titles) || []).filter((t) => t.type === type).slice(0, 4).map((t) => Object.assign({ href: `/it/titles/${t.id}-${t.slug}` }, t));
+    },
+    async (t) => {
+      const props = await dataPage(t.href);
+      const title = props && props.title;
+      return title && Number(title.tmdb_id) === ctx.tmdbId ? { title, slug: t.slug, sub: !!(t.sub_ita || title.sub_ita) } : null;
+    },
+    { maxCandidates: 8 }
+  );
 }
 
 async function run(ctx) {
@@ -53,12 +46,12 @@ async function run(ctx) {
     log("no encontrada");
     return [];
   }
-  const { base: B, version: v } = await site();
+  const B = primaryDomain("streamingcommunity");
   const id = hit.title.id;
   let iframePage = `${B}/it/iframe/${id}?language=it`;
   if (!ctx.isMovie) {
-    const season = await getJson(`${B}/it/titles/${id}-${hit.slug}/season-${ctx.season}`, { headers: inertia(v) });
-    const eps = (season && season.props && season.props.loadedSeason && season.props.loadedSeason.episodes) || [];
+    const season = await dataPage(`/it/titles/${id}-${hit.slug}/season-${ctx.season}`);
+    const eps = (season && season.loadedSeason && season.loadedSeason.episodes) || [];
     const ep = eps.find((e) => Number(e.number) === ctx.episode);
     if (!ep) {
       log("episodio no encontrado", ctx.season, ctx.episode);

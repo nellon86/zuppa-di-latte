@@ -23,6 +23,16 @@ function where(ctx) {
   return `T${ctx.season}E${ctx.episode}`;
 }
 
+// Enlaces ya listos de la ejecución en curso: si se agota el tiempo máximo
+// del scraper, se devuelven estos.
+let bucket = [];
+export function resetCollected() {
+  bucket = [];
+}
+export function collected() {
+  return bucket.slice();
+}
+
 export function makeStream(ctx, opts) {
   const L = LANGS[opts.lang] || { flag: "🏳️", label: String(opts.lang || "?").toUpperCase(), code: opts.lang };
   const quality = normalizeQuality(opts.quality);
@@ -44,6 +54,7 @@ export function makeStream(ctx, opts) {
     headers: Object.assign({ "User-Agent": UA }, opts.headers || {}),
     provider: opts.providerId,
   };
+  bucket.push(out);
   if (opts.subtitles && opts.subtitles.length) {
     out.subtitles = opts.subtitles
       .filter((s) => s && s.url)

@@ -5,54 +5,58 @@
 // necesita claves privadas.
 
 import { defineProvider } from "../core/provider.js";
-import { siteBase as resolveSite } from "../core/domains.js";
+import { primaryDomain, siteFetch } from "../core/domains.js";
 import { request, getText, log, decodeHtml, allMatches, origin } from "../core/http.js";
 import { queries, slugify, titleMatches, pad2 } from "../core/tmdb.js";
 import { resolveServers } from "../core/site.js";
 
-// Dominio: el primero de domains.json que responde.
+// Dominio: el de domains.json en uso (cambia solo si el principal falla).
 async function siteBase() {
-  return (await resolveSite("cb01")).base;
+  return primaryDomain("cb01");
 }
 
-async function tryPage(url) {
-  const res = await request(url, { timeout: 7000 }).catch(() => null);
-  if (!res || !res.ok) return null;
-  const html = await res.text();
-  if (/Just a moment/i.test(html.slice(0, 2000))) return null;
-  return { url: res.url || url, html };
+// Página de CB01 o null (no existe, Cloudflare...). La primera petición
+// cambia de dominio si el principal no responde.
+async function tryPage(path) {
+  const r = await siteFetch("cb01", path, { timeout: 7000 });
+  if (!r || !r.ok || /Just a moment/i.test(r.text.slice(0, 2000))) return null;
+  return { url: r.url, html: r.text };
 }
 
 function pageTitle(html) {
   return decodeHtml((html.match(/<span class="breadcrumb_last"[^>]*>([^<]+)/) || html.match(/<h1[^>]*>([^<]+)/) || [])[1] || "");
 }
 
+// Todas las direcciones posibles (título × año ±1) a la vez; gana la primera
+// en orden de preferencia.
 async function findMovie(ctx) {
-  const B = await siteBase();
-  const tried = new Set();
+  const tries = [];
   for (const t of queries(ctx, ["it", "original", "en"])) {
     for (const y of [ctx.year, ctx.year - 1, ctx.year + 1]) {
       const slug = `${slugify(t)}-${y}`;
-      if (tried.has(slug)) continue;
-      tried.add(slug);
-      const page = await tryPage(`${B}/${slug}/`);
-      if (!page) continue;
-      const title = pageTitle(page.html).replace(/\s*\[[^\]]*\]/g, "").replace(/\s*\(\d{4}\)\s*$/, "");
-      if (titleMatches(title, ctx) || page.url.includes(slugify(t))) return page;
+      if (!tries.some((x) => x.slug === slug)) tries.push({ t, slug });
     }
+  }
+  const pages = await Promise.all(tries.map((x) => tryPage(`/${x.slug}/`)));
+  for (let i = 0; i < tries.length; i++) {
+    const page = pages[i];
+    if (!page) continue;
+    const title = pageTitle(page.html).replace(/\s*\[[^\]]*\]/g, "").replace(/\s*\(\d{4}\)\s*$/, "");
+    if (titleMatches(title, ctx) || page.url.includes(slugify(tries[i].t))) return page;
   }
   return null;
 }
 
 async function findSeries(ctx) {
-  const B = await siteBase();
+  const slugs = [];
   for (const t of queries(ctx, ["it", "original", "en"])) {
-    for (const slug of [slugify(t), `${slugify(t)}-${ctx.year}`]) {
-      const page = await tryPage(`${B}/serietv/${slug}/`);
-      if (!page) continue;
-      const years = allMatches(page.html, /\/serietv\/category\/(\d{4})\//).map((m) => Number(m[1]));
-      if (!years.length || years.some((y) => Math.abs(y - ctx.year) <= 1)) return page;
-    }
+    for (const slug of [slugify(t), `${slugify(t)}-${ctx.year}`]) if (!slugs.includes(slug)) slugs.push(slug);
+  }
+  const pages = await Promise.all(slugs.map((s) => tryPage(`/serietv/${s}/`)));
+  for (const page of pages) {
+    if (!page) continue;
+    const years = allMatches(page.html, /\/serietv\/category\/(\d{4})\//).map((m) => Number(m[1]));
+    if (!years.length || years.some((y) => Math.abs(y - ctx.year) <= 1)) return page;
   }
   return null;
 }

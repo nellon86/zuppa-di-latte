@@ -51,7 +51,7 @@ async function run(ctx) {
       .map((e) => ({ name: e.servername, url: decrypt(e.link, key) }))
       .filter((e) => /^https?:/.test(e.url) && isSupported(e.url))
       .sort((a, b) => hostRank(a.url) - hostRank(b.url))
-      .slice(0, 3);
+      .slice(0, 2);
     for (const e of embeds) jobs.push({ lang, url: e.url });
   }
   const use = limitServers(jobs, 4);

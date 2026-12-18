@@ -6,7 +6,7 @@ import { settle, log, limitServers } from "./http.js";
 
 // Extrae y formatea una lista de {url, lang} sin repetir servidores de más:
 // como mucho `perLang` enlaces por idioma, empezando por los más fiables.
-export async function resolveServers(ctx, list, { source, providerId, referer, perLang = 3 }) {
+export async function resolveServers(ctx, list, { source, providerId, referer, perLang = 2 }) {
   const seen = new Set();
   const count = {};
   const picked0 = list
@@ -47,4 +47,24 @@ export function spanishLang(text, fallback = "es-lat") {
   if (/castellano|espa[nñ]a|\besp\b|spain|cast\b/.test(t)) return "es-cast";
   if (/latino|lat\b|mexic/.test(t)) return "es-lat";
   return fallback;
+}
+
+// Búsqueda en paralelo: lanza todas las consultas a la vez, junta los
+// candidatos (sin repetir, en orden de consulta) y abre sus fichas también a
+// la vez. Devuelve el resultado del primer candidato que `check` acepta,
+// respetando ese orden.
+export async function findFirst(qs, search, check, { maxCandidates = 6 } = {}) {
+  const lists = await Promise.all(qs.map((q) => Promise.resolve(search(q)).catch(() => [])));
+  const seen = new Set();
+  const cands = [];
+  for (const list of lists) {
+    for (const c of list || []) {
+      const key = c.href || c.id || JSON.stringify(c);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      cands.push(c);
+    }
+  }
+  const checked = await Promise.all(cands.slice(0, maxCandidates).map((c) => Promise.resolve(check(c)).catch(() => null)));
+  return checked.find(Boolean) || null;
 }

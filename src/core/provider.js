@@ -1,7 +1,7 @@
 import { resolveAnime } from "./mapping.js";
 import { resolveTitle } from "./tmdb.js";
-import { setLogPrefix, log, withTimeout, getText, startCapture, stopCapture, HAS_TIMERS, startBudget, requestsSoFar } from "./http.js";
-import { dedupe, pickBestVariant } from "./streams.js";
+import { setLogPrefix, log, withTimeout, startCapture, stopCapture, HAS_TIMERS, startBudget, requestsSoFar } from "./http.js";
+import { dedupe, resetCollected, collected } from "./streams.js";
 
 // Envuelve un scraper: resuelve el anime, llama al scraper y nunca lanza error.
 // `run(ctx)` devuelve una lista de fuentes ya formateadas.
@@ -9,7 +9,7 @@ import { dedupe, pickBestVariant } from "./streams.js";
 // `kind: "tmdb"` para películas y series normales (títulos e IDs de TMDB);
 // por defecto, anime (AniList/MAL). `diag` es el caso que usa el botón
 // "Probar" de Nuvio.
-export function defineProvider({ id, run, timeout = 25000, titles = true, kind = "anime", diag }) {
+export function defineProvider({ id, run, timeout = 15000, titles = true, kind = "anime", diag }) {
   const diagCase = diag || (kind === "tmdb" ? ["27205", "movie"] : ["303272", "tv", 1, 7]);
   // Botón "Probar" de Nuvio: usa Matrix (TMDB 603), que no es anime. En ese
   // caso se prueba un anime real y se devuelve el registro como resultados,
@@ -47,9 +47,10 @@ export function defineProvider({ id, run, timeout = 25000, titles = true, kind =
 
   async function getStreamsReal(tmdbId, mediaType, season, episode) {
     setLogPrefix(`[${id}]`);
-    // Sin temporizadores (TV): no empezar peticiones pasados 25 s, para que
+    // Sin temporizadores (TV): no empezar peticiones pasados 15 s, para que
     // una conexión colgada (30 s) termine antes del límite de 60 s de Nuvio.
-    startBudget(25000);
+    startBudget(15000);
+    resetCollected();
     const t0 = Date.now();
     try {
       log("pedido", tmdbId, mediaType, season, episode);
@@ -64,14 +65,18 @@ export function defineProvider({ id, run, timeout = 25000, titles = true, kind =
         return [];
       }
       log(`mapeo ${kind === "tmdb" ? ctx.tmdbId + " " + ctx.display : ctx.anilistId + "/" + ctx.malId + " ep " + ctx.episode} (${tMap} ms, ${requestsSoFar()} peticiones)`);
-      const streams = await withTimeout(Promise.resolve(run(ctx)), timeout, "scraper");
-      // Siempre la máxima calidad disponible en las listas HLS con varias calidades.
-      // Sin temporizadores (Nuvio TV) no se puede cortar una CDN lenta: se
-      // deja la lista maestra tal cual y el reproductor elige la calidad.
-      const list = (streams || []).filter(Boolean);
-      const best = HAS_TIMERS
-        ? await Promise.all(list.map((st) => pickBestVariant(st, (u, h) => getText(u, { headers: h, timeout: 4000 })).catch(() => st)))
-        : list;
+      // Tiempo máximo por fuente: si se agota, se devuelven los enlaces que ya
+      // estaban listos en vez de nada.
+      let streams;
+      try {
+        streams = await withTimeout(Promise.resolve(run(ctx)), timeout, "scraper");
+      } catch (e) {
+        streams = collected();
+        log(`tiempo agotado: ${streams.length} fuentes parciales`);
+      }
+      // Sin consultar la lista de calidades (una petición más por enlace): el
+      // reproductor ya elige la mejor.
+      const best = (streams || []).filter(Boolean);
       const out = dedupe(best);
       log(`fuentes ${out.length} en ${Date.now() - t0} ms (scraper ${Date.now() - t0 - tMap} ms)`);
       return out;

@@ -4,22 +4,30 @@
 // reproducen con VixCloud.
 
 import { defineProvider } from "../core/provider.js";
-import { siteBase as resolveSite } from "../core/domains.js";
+import { primaryDomain, siteText } from "../core/domains.js";
 import { getJson, getText, request, log, origin, settle, decodeHtml } from "../core/http.js";
 import { searchQueries } from "../core/mapping.js";
 import { vixcloud } from "../core/extractors.js";
 import { makeStream } from "../core/streams.js";
 
-// Dominio: el primero de domains.json que responde.
+// Dominio: el de domains.json en uso (cambia solo si el principal falla).
 async function siteBase() {
-  return (await resolveSite("animeunity")).base;
+  return primaryDomain("animeunity");
 }
 
 async function findAnime(ctx) {
-  const B = await siteBase();
-  for (const q of searchQueries(ctx)) {
-    const res = await getJson(`${B}/api/archive?query=${encodeURIComponent(q)}&page=1`, { headers: { Referer: `${B}/` } }).catch(() => null);
-    const hit = ((res && res.data) || []).find((a) => Number(a.anilist_id) === ctx.anilistId || (ctx.malId && Number(a.mal_id) === ctx.malId));
+  const lists = await Promise.all(
+    searchQueries(ctx).map(async (q) => {
+      const text = await siteText("animeunity", `/api/archive?query=${encodeURIComponent(q)}&page=1`, { headers: { Referer: `${primaryDomain("animeunity")}/` } });
+      try {
+        return JSON.parse(text).data || [];
+      } catch (_) {
+        return [];
+      }
+    })
+  );
+  for (const list of lists) {
+    const hit = list.find((a) => Number(a.anilist_id) === ctx.anilistId || (ctx.malId && Number(a.mal_id) === ctx.malId));
     if (hit) return hit;
   }
   return null;

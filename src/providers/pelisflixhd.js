@@ -3,14 +3,14 @@
 // Castellano", "Español Latino", "Subtitulado").
 
 import { defineProvider } from "../core/provider.js";
-import { siteBase as resolveSite } from "../core/domains.js";
+import { primaryDomain, siteText } from "../core/domains.js";
 import { getText, request, log, decodeHtml, absolute, allMatches, origin } from "../core/http.js";
 import { queries, titleMatches, yearMatches, pad2 } from "../core/tmdb.js";
-import { resolveServers, spanishLang } from "../core/site.js";
+import { resolveServers, spanishLang, findFirst } from "../core/site.js";
 
-// Dominio: el primero de domains.json que responde.
+// Dominio: el de domains.json en uso (cambia solo si el principal falla).
 async function siteBase() {
-  return (await resolveSite("pelisflixhd")).base;
+  return primaryDomain("pelisflixhd");
 }
 
 function pageYear(html) {
@@ -18,19 +18,22 @@ function pageYear(html) {
 }
 
 async function findItem(ctx) {
-  const B = await siteBase();
   const kind = ctx.isMovie ? "pelicula" : "serie";
-  for (const q of queries(ctx, ["es", "original"])) {
-    const html = await getText(`${B}/busqueda/${encodeURIComponent(q)}`).catch(() => "");
-    const cands = allMatches(html, new RegExp(`<a href="(/${kind}/[^"]+)">[\\s\\S]*?<div class="item-detail"><p>([^<]+)</p>`))
-      .map((m) => ({ href: absolute(B, m[1]), title: decodeHtml(m[2]) }))
-      .filter((c) => titleMatches(c.title, ctx));
-    for (const c of cands.slice(0, 3)) {
-      const page = await getText(c.href).catch(() => "");
-      if (yearMatches(pageYear(page), ctx)) return { url: c.href, html: page };
+  return findFirst(
+    queries(ctx, ["es", "original"]),
+    async (q) => {
+      const html = await siteText("pelisflixhd", `/busqueda/${encodeURIComponent(q)}`);
+      const B = primaryDomain("pelisflixhd");
+      return allMatches(html, new RegExp(`<a href="(/${kind}/[^"]+)">[\\s\\S]*?<div class="item-detail"><p>([^<]+)</p>`))
+        .map((m) => ({ href: absolute(B, m[1]), title: decodeHtml(m[2]) }))
+        .filter((c) => titleMatches(c.title, ctx))
+        .slice(0, 3);
+    },
+    async (c) => {
+      const page = await getText(c.href);
+      return yearMatches(pageYear(page), ctx) ? { url: c.href, html: page } : null;
     }
-  }
-  return null;
+  );
 }
 
 function serversFrom(html) {

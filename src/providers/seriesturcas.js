@@ -3,14 +3,14 @@
 // Los capítulos van numerados de seguido, sin temporadas.
 
 import { defineProvider } from "../core/provider.js";
-import { siteBase as resolveSite } from "../core/domains.js";
+import { primaryDomain, siteText } from "../core/domains.js";
 import { getText, request, log, decodeHtml, absolute, allMatches, origin } from "../core/http.js";
 import { queries, titleMatches, yearMatches, absoluteEpisode } from "../core/tmdb.js";
-import { resolveServers } from "../core/site.js";
+import { resolveServers, findFirst } from "../core/site.js";
 
-// Dominio: el primero de domains.json que responde.
+// Dominio: el de domains.json en uso (cambia solo si el principal falla).
 async function siteBase() {
-  return (await resolveSite("seriesturcas")).base;
+  return primaryDomain("seriesturcas");
 }
 
 function matches(title, ctx) {
@@ -19,21 +19,24 @@ function matches(title, ctx) {
 }
 
 async function findSeries(ctx) {
-  const B = await siteBase();
-  for (const q of queries(ctx, ["original", "es", "en"])) {
-    const html = await getText(`${B}/?s=${encodeURIComponent(q)}`).catch(() => "");
-    const cands = allMatches(html, /<a class="title"[^>]*href="([^"]+)"[^>]*>([^<]+)<\/a>/)
-      .map((m) => ({ href: absolute(B, m[1]), title: decodeHtml(m[2]) }))
-      .filter((c) => matches(c.title, ctx));
-    for (const c of cands.slice(0, 3)) {
-      const page = await getText(c.href).catch(() => "");
+  return findFirst(
+    queries(ctx, ["original", "es", "en"]),
+    async (q) => {
+      const html = await siteText("seriesturcas", `/?s=${encodeURIComponent(q)}`);
+      const B = primaryDomain("seriesturcas");
+      return allMatches(html, /<a class="title"[^>]*href="([^"]+)"[^>]*>([^<]+)<\/a>/)
+        .map((m) => ({ href: absolute(B, m[1]), title: decodeHtml(m[2]) }))
+        .filter((c) => matches(c.title, ctx))
+        .slice(0, 3);
+    },
+    async (c) => {
+      const page = await getText(c.href);
       // El menú también enlaza años: se busca solo en el bloque de la ficha.
       const info = page.slice(Math.max(0, page.indexOf("watch-extra")));
       const year = (info.match(/href="[^"]*\/ano\/(\d{4})/) || [])[1];
-      if (yearMatches(year, ctx)) return { url: c.href, html: page };
+      return yearMatches(year, ctx) ? { url: c.href, html: page } : null;
     }
-  }
-  return null;
+  );
 }
 
 async function run(ctx) {
@@ -54,7 +57,7 @@ async function run(ctx) {
   }
   const html = await getText(ep);
   const list = allMatches(html, /class="dl-contenti"[\s\S]*?<a href="([^"]+)"/).map((m) => ({ lang: "es-sub", url: decodeHtml(m[1]) }));
-  return resolveServers(ctx, list, { source: "SeriesTurcas", providerId: "seriesturcas", referer: B + "/", perLang: 3 });
+  return resolveServers(ctx, list, { source: "SeriesTurcas", providerId: "seriesturcas", referer: B + "/", perLang: 2 });
 }
 
 export const getStreams = defineProvider({ id: "seriesturcas", kind: "tmdb", run, diag: ["119267", "tv", 1, 2] });
